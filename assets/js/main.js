@@ -9,6 +9,29 @@ const errorEl = document.getElementById('error');
 const resultEl = document.getElementById('result');
 const savedNote = document.getElementById('saved-note');
 const STORAGE_KEY = 'saju.savedInput';
+const MOTIF_FILES = ['crane.webp', 'turtle.webp', 'pine.webp', 'peony.webp', 'clouds.webp', 'pouch.webp'];
+
+function scatterMotifs() {
+  const layer = document.querySelector('.motif-layer');
+  if (!layer) return;
+
+  const base = layer.dataset.motifBase;
+  const count = Math.max(6, Math.min(16, Math.round(innerWidth * innerHeight / 90000)));
+  for (let i = 0; i < count; i++) {
+    const motif = document.createElement('img');
+    motif.src = `${base}${MOTIF_FILES[Math.floor(Math.random() * MOTIF_FILES.length)]}`;
+    motif.alt = '';
+    motif.decoding = 'async';
+    motif.style.setProperty('--motif-x', `${8 + Math.random() * 84}%`);
+    motif.style.setProperty('--motif-y', `${4 + Math.random() * 92}%`);
+    motif.style.setProperty('--motif-size', `${72 + Math.random() * 118}px`);
+    motif.style.setProperty('--motif-opacity', `${0.1 + Math.random() * 0.08}`);
+    motif.style.setProperty('--motif-rotation', `${Math.random() * 70 - 35}deg`);
+    layer.append(motif);
+  }
+}
+
+scatterMotifs();
 
 const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

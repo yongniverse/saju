@@ -28,6 +28,24 @@ body {
   font: 400 1rem/1.6 var(--font);
   letter-spacing: 0;
 }
+.motif-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+}
+.motif-layer img {
+  position: absolute;
+  left: var(--motif-x);
+  top: var(--motif-y);
+  width: clamp(72px, var(--motif-size), 190px);
+  height: auto;
+  opacity: var(--motif-opacity);
+  transform: translate(-50%, -50%) rotate(var(--motif-rotation));
+}
+body > :not(.motif-layer) { position: relative; z-index: 1; }
 h1, h2, h3 { margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
 /* 제목: 흰색에서 아주 옅은 분홍으로 넘어가는 글자 */
 h1, h2, h3, .sheen { background: var(--text-sheen); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; max-width: 100%; }
@@ -36,22 +54,12 @@ h2 { font-size: 1.375rem; line-height: 1.4; font-weight: 700; }
 h3 { font-size: 1.125rem; line-height: 1.4; font-weight: 700; }
 p { margin: 0; }
 
-/* 머리: 왼쪽 제목, 오른쪽 자개 연꽃 */
+/* 머리 */
 .masthead {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: "title lotus" "text lotus";
-  align-items: end;
-  column-gap: var(--sp-lg);
   margin-bottom: var(--sp-xl);
 }
-.masthead h1 { grid-area: title; font-size: 3rem; line-height: 1.1; letter-spacing: 0.04em; }
-.masthead p { grid-area: text; align-self: start; margin-top: var(--sp-md); font-size: 1.0625rem; line-height: 1.6; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
-.lotus { grid-area: lotus; width: 260px; height: auto; margin: -24px 0 -28px; }
-.lotus .p { fill: #fff; stroke: #000; stroke-width: 3.2; stroke-linejoin: round; }
-.lotus .vein { fill: none; stroke: #000; stroke-width: 1.4; stroke-opacity: 0.4; stroke-linecap: round; }
-.lotus .stem { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
-.lotus .seed { fill: #000; fill-opacity: 0.6; }
+.masthead h1 { font-size: 4rem; line-height: 1.1; letter-spacing: 0.04em; }
+.masthead p { margin-top: var(--sp-md); font-size: 1.0625rem; line-height: 1.6; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
 
 /* 폼 */
 .form { max-width: 480px; display: grid; gap: var(--sp-lg); }
@@ -231,16 +239,12 @@ select.text {
 .share-row .text { flex: 1 1 16rem; min-width: 0; height: 48px; font-size: 0.875rem; }
 .status { margin-top: var(--sp-sm); font-size: 0.875rem; color: var(--ink-soft); min-height: 1.5em; }
 
-.colophon { margin-top: var(--sp-xxl); padding-top: var(--sp-md); border-top: 1px solid var(--line); font-size: 0.8125rem; line-height: 1.6; color: var(--ink-soft); }
-.colophon p + p { margin-top: var(--sp-xs); }
-
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 @media (max-width: 560px) {
   body { padding: var(--sp-lg) var(--sp-md) var(--sp-xl); }
-  .masthead h1 { font-size: 2.25rem; }
-  .masthead { grid-template-areas: "title lotus" "text text"; column-gap: var(--sp-sm); }
-  .lotus { width: 104px; margin: -12px -4px -8px 0; }
+  .motif-layer img { width: clamp(56px, var(--motif-size), 100px); }
+  .masthead h1 { font-size: 3rem; }
   .plate { padding: 24px 4px 20px; }
   .glyph { font-size: 2.75rem; }
   .table { font-size: 0.875rem; }
@@ -256,11 +260,12 @@ select.text {
 @media print {
   :root { --ink: #000; --ink-soft: #444; --ink-faint: #999; --line: #ccc; --line-strong: #888; --field: #fff; --text-sheen: linear-gradient(#000, #000); }
   html { background: #fff; }
+  .motif-layer { display: none; }
   .plate { background: #fff; border: 1px solid #888; }
   .plate::before { display: none; }
   .glyph { background: none; color: #000; }
   body { max-width: none; padding: 0; }
-  .form, .export, .error, .masthead p, .lotus { display: none !important; }
+  .form, .export, .error, .masthead p { display: none !important; }
   .result { margin-top: var(--sp-md); }
   .plate.is-new { animation: none; }
   .daeun-scroll { overflow: visible; }

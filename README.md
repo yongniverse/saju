@@ -22,6 +22,7 @@
 index.html              입력 폼 (Jekyll 템플릿)
 DESIGN.md               디자인 시스템
 assets/css/style.css    화면 스타일
+assets/images/motifs/   자개풍 길상 문양 배경 그림
 assets/js/main.js       화면 처리
 assets/js/saju/         계산 로직 (순수 함수)
 assets/js/data/         절입 시각·음력 데이터 (자동 생성)

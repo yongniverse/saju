@@ -1,6 +1,6 @@
 # GitHub Pages가 이 설정으로 Jekyll 빌드를 자동 실행합니다.
 title: SAJU
-description: 2027년 내 사주로 점을 보아요. 재미로 봐주세요.
+description: 2027년 내 사주로 점을 보아요.
 # 저장소 이름이 saju가 아니면 "/저장소이름"으로 바꿔 주세요.
 # 사용자 페이지 저장소(아이디.github.io)에 그대로 올린다면 "" 로 두세요.
 baseurl: "/saju"
