@@ -130,10 +130,6 @@ select.text {
 .seg input:checked + span { background: var(--text-sheen); color: #000; }
 .seg input:focus-visible + span { outline: 2px solid #F8E3EC; outline-offset: 2px; }
 
-.more { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.more > summary { padding: 14px 0; cursor: pointer; font-size: 0.9375rem; font-weight: 600; list-style-position: inside; }
-.more[open] { padding-bottom: var(--sp-md); }
-.more[open] .field + .field { margin-top: var(--sp-md); }
 
 .btn {
   font: 600 1rem/1.2 var(--font);
@@ -265,24 +261,10 @@ select.text {
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* 입력 보조 */
-.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-sm); flex-wrap: wrap; }
-.field-hint { font-size: 0.8125rem; color: var(--ink-soft); }
-.more-value { margin-left: 6px; font-weight: 400; color: var(--ink-soft); }
 .seg label.is-disabled span { color: var(--ink-faint); }
 .seg label.is-disabled input:disabled { cursor: not-allowed; }
-.example { justify-self: center; color: var(--ink-soft); font-size: 0.9375rem; padding: 6px 4px; }
 .edit-link { margin-left: 6px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 
-.profiles { display: grid; gap: var(--sp-sm); }
-.profiles-head { display: flex; justify-content: space-between; align-items: baseline; }
-.profiles-head .btn-text { font-size: 0.8125rem; color: var(--ink-soft); }
-.chips { list-style: none; margin: 0; padding: 0 0 2px; display: flex; gap: var(--sp-sm); overflow-x: auto; scrollbar-width: none; }
-.chips li { flex: none; display: flex; align-items: stretch; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--field); }
-.chip { font: inherit; display: inline-flex; align-items: baseline; gap: 6px; min-height: 40px; padding: 0 4px 0 14px; background: none; border: 0; color: var(--ink); font-weight: 600; font-size: 0.9375rem; cursor: pointer; }
-.chip small { font-weight: 400; font-size: 0.8125rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.chip-x { font: inherit; min-width: 36px; background: none; border: 0; color: var(--ink-soft); cursor: pointer; border-radius: 0 999px 999px 0; }
-.chip:hover, .chip-x:hover { color: #fff; }
-.chips li:focus-within { border-color: #F8E3EC; }
 
 /* 풀이 */
 .reading p { margin-top: var(--sp-sm); word-break: keep-all; overflow-wrap: anywhere; }
@@ -332,7 +314,6 @@ select.text {
   .masthead { margin-bottom: var(--sp-md); }
   .masthead p { margin-top: var(--sp-sm); }
   .form { gap: 12px; }
-  .example { padding-block: 0; }
 }
 
 @media (max-width: 560px) {

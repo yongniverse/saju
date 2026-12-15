@@ -8,14 +8,6 @@ layout: default
     </header>
 
     <form id="saju-form" class="form" novalidate>
-      <div class="profiles" id="profiles" hidden>
-        <div class="profiles-head">
-          <span class="field-label" id="lbl-profiles">저장한 사람</span>
-          <button type="button" class="btn-text" data-action="forget-all">모두 지우기</button>
-        </div>
-        <ul class="chips" id="profile-chips" aria-labelledby="lbl-profiles"></ul>
-      </div>
-
       <div class="field">
         <span class="field-label" id="lbl-calendar">달력</span>
         <div class="seg seg-3" role="radiogroup" aria-labelledby="lbl-calendar">
@@ -34,31 +26,13 @@ layout: default
 
       <div class="field">
         <span class="field-label" id="lbl-time">태어난 시</span>
-        <div class="seg seg-3" role="radiogroup" aria-labelledby="lbl-time">
+        <div class="seg seg-2" role="radiogroup" aria-labelledby="lbl-time">
           <label><input type="radio" name="timeMode" value="exact" checked><span>시각 입력</span></label>
-          <label><input type="radio" name="timeMode" value="sijin"><span>시진 선택</span></label>
           <label><input type="radio" name="timeMode" value="unknown"><span>모름</span></label>
         </div>
         <div class="sub" data-mode="exact">
           <input id="f-time" class="text" type="text" name="time" inputmode="numeric" placeholder="14:30" enterkeyhint="done" aria-label="태어난 시각 (24시간)" aria-describedby="time-msg">
           <p class="field-msg" id="time-msg" aria-live="polite"></p>
-        </div>
-        <div class="sub" data-mode="sijin" hidden>
-          <select id="f-sijin" class="text" name="sijin" aria-label="시진">
-            <option value="0">자시 23:30~01:29 (한밤중)</option>
-            <option value="1">축시 01:30~03:29 (깊은 새벽)</option>
-            <option value="2">인시 03:30~05:29 (새벽)</option>
-            <option value="3">묘시 05:30~07:29 (해 뜰 무렵)</option>
-            <option value="4">진시 07:30~09:29 (아침)</option>
-            <option value="5">사시 09:30~11:29 (오전)</option>
-            <option value="6" selected>오시 11:30~13:29 (점심 무렵)</option>
-            <option value="7">미시 13:30~15:29 (이른 오후)</option>
-            <option value="8">신시 15:30~17:29 (오후)</option>
-            <option value="9">유시 17:30~19:29 (해 질 무렵)</option>
-            <option value="10">술시 19:30~21:29 (저녁)</option>
-            <option value="11">해시 21:30~23:29 (밤)</option>
-          </select>
-          <p class="field-msg">시진 범위는 서울 기준 시계 시각이에요. 시주는 고른 시진으로 정하고, 대운수는 그 시진의 가운데 시각으로 계산해요.</p>
         </div>
         <div class="sub" data-mode="unknown" hidden>
           <p class="field-msg">시주 없이 세 기둥으로 계산해요. 출생증명서나 산모수첩, 태어난 병원 기록에 시각이 적혀 있을 수 있어요.</p>
@@ -66,49 +40,34 @@ layout: default
       </div>
 
       <div class="field">
-        <div class="label-row">
-          <span class="field-label" id="lbl-gender">성별</span>
-          <span class="field-hint">대운 방향과 연애운 해석에 쓰여요</span>
-        </div>
+        <span class="field-label" id="lbl-gender">성별</span>
         <div class="seg seg-2" role="radiogroup" aria-labelledby="lbl-gender">
           <label><input type="radio" name="gender" value="M" checked><span>남자</span></label>
           <label><input type="radio" name="gender" value="F"><span>여자</span></label>
         </div>
       </div>
 
-      <details class="more">
-        <summary>계산 기준 <span class="more-value" id="basis-summary">서울, 정자시</span></summary>
-        <div class="field">
-          <label class="field-label" for="f-lon">출생지</label>
-          <select id="f-lon" class="text" name="longitude">
-            <option value="126.98" selected>서울</option>
-            <option value="126.71">인천</option>
-            <option value="127.01">수원</option>
-            <option value="127.73">춘천</option>
-            <option value="128.90">강릉</option>
-            <option value="127.49">청주</option>
-            <option value="127.38">대전</option>
-            <option value="127.15">전주</option>
-            <option value="126.85">광주</option>
-            <option value="128.60">대구</option>
-            <option value="129.31">울산</option>
-            <option value="129.08">부산</option>
-            <option value="126.53">제주</option>
-            <option value="none">보정하지 않음</option>
-          </select>
-          <p class="field-msg">출생지 경도로 태양 기준 시각을 구해 시주를 정해요. 서울은 시계보다 약 32분 늦어요.</p>
-        </div>
-        <div class="field">
-          <label class="field-label" for="f-zi">자시 기준</label>
-          <select id="f-zi" class="text" name="ziRule">
-            <option value="jeong" selected>23시에 날짜가 바뀜 (정자시)</option>
-            <option value="ya">자정에 날짜가 바뀜 (야자시)</option>
-          </select>
-        </div>
-      </details>
+      <div class="field">
+        <label class="field-label" for="f-lon">출생지</label>
+        <select id="f-lon" class="text" name="longitude">
+          <option value="126.98" selected>서울</option>
+          <option value="126.71">인천</option>
+          <option value="127.01">수원</option>
+          <option value="127.73">춘천</option>
+          <option value="128.90">강릉</option>
+          <option value="127.49">청주</option>
+          <option value="127.38">대전</option>
+          <option value="127.15">전주</option>
+          <option value="126.85">광주</option>
+          <option value="128.60">대구</option>
+          <option value="129.31">울산</option>
+          <option value="129.08">부산</option>
+          <option value="126.53">제주</option>
+          <option value="none">보정하지 않음</option>
+        </select>
+      </div>
 
       <button type="submit" class="btn btn-primary btn-block">내 사주 조회</button>
-      <button type="button" class="btn-text example" data-action="example">예시로 먼저 보기</button>
     </form>
 
     <dialog id="loading" aria-labelledby="loading-message">

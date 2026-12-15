@@ -1,7 +1,7 @@
 // 입력 처리와 결과 출력. 디자인 규칙은 DESIGN.md를 따릅니다.
 
 import { calculateSaju, yearPillarAt, ipchunOf } from './saju/pillars.js';
-import { solarToLunar, lunarToSolar, isValidSolar, seoulWallTimeToUtc, leapMonthOf } from './saju/calendar.js';
+import { lunarToSolar, isValidSolar, leapMonthOf } from './saju/calendar.js';
 import { STEMS, STEMS_HANJA, BRANCHES, BRANCHES_HANJA, ELEMENTS, ELEMENTS_HANJA, stemElement, branchElement } from './saju/ganji.js';
 import { JIJANGGAN, sipsin, sipsinOfBranch, unsung, elementCount, sipsinCount, YINYANG } from './saju/analysis.js';
 import { composeReading } from './saju/compose.js';
@@ -12,10 +12,8 @@ const errorEl = document.getElementById('error');
 const resultEl = document.getElementById('result');
 const loading = document.getElementById('loading');
 loading?.addEventListener('cancel', (event) => event.preventDefault());
-const STORAGE_KEY = 'saju.savedInput'; // 예전 한 명 저장 (불러와서 목록으로 옮김)
-const PROFILE_KEY = 'saju.profiles';
-const PROFILE_MAX = 10;
-const EXAMPLE_PARAMS = 'calendar=solar&date=1990.05.15&timeMode=exact&time=14%3A30&sijin=6&gender=F&longitude=126.98&ziRule=jeong&city=%EC%84%9C%EC%9A%B8';
+// 예전 버전이 이 기기에 남긴 입력 저장값. 저장 기능을 없앴으므로 찾으면 지운다
+const OLD_STORAGE_KEYS = ['saju.savedInput', 'saju.profiles'];
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MOTIF_FILES = ['crane.webp', 'turtle.webp', 'pine.webp', 'peony.webp', 'clouds.webp', 'pouch.webp'];
 
@@ -128,45 +126,28 @@ function bindMask(el, fmt, normalize, onChange) {
   });
 }
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-function koreanAge(y, m, d) {
-  const now = new Date(Date.now() + 9 * 3600e3);
-  let age = now.getUTCFullYear() - y;
-  if (now.getUTCMonth() + 1 < m || (now.getUTCMonth() + 1 === m && now.getUTCDate() < d)) age--;
-  return age;
-}
-
-// 생년월일 바로 아래: 요일, 반대쪽 달력 날짜, 만 나이. 문제가 있으면 고치는 법
-function updateDatePreview() {
+// 생년월일이 실제 날짜인지 확인. 문제가 있으면 칸 아래에 고치는 법을 쓰고 null
+function checkDate() {
   const d = parseDate(dateEl.value);
   const cal = form.elements.calendar.value;
   updateCalendarHint(d);
   if (!d) { if (!dateMsg.classList.contains('is-error')) setInfo(dateMsg, yearGuessNote); return null; }
-  if (d.year < 1900 || d.year > 2100) { setInfo(dateMsg, ''); return null; }
-  let solar, lunar;
+  if (d.year < 1900 || d.year > 2100) return null;
   try {
+    let solar;
     if (cal === 'solar') {
       if (!isValidSolar(d.year, d.month, d.day)) { setMsg(dateEl, dateMsg, '달력에 없는 날짜예요. 월과 일을 확인해 주세요.'); return null; }
       solar = { y: d.year, m: d.month, d: d.day };
-      lunar = solarToLunar(d.year, d.month, d.day);
     } else {
       solar = lunarToSolar(d.year, d.month, d.day, cal === 'lunar-leap');
-      lunar = { y: d.year, m: d.month, d: d.day, isLeap: cal === 'lunar-leap' };
     }
+    setInfo(dateMsg, yearGuessNote);
+    dateEl.removeAttribute('aria-invalid');
+    return solar;
   } catch (err) {
     setMsg(dateEl, dateMsg, err.message);
     return null;
   }
-  setMsg(dateEl, dateMsg, '');
-  const wd = WEEKDAYS[new Date(Date.UTC(solar.y, solar.m - 1, solar.d)).getUTCDay()];
-  const other = cal === 'solar'
-    ? (lunar ? `음력 ${lunar.y}년 ${lunar.isLeap ? '윤' : ''}${lunar.m}월 ${lunar.d}일` : '')
-    : `양력 ${solar.y}년 ${solar.m}월 ${solar.d}일`;
-  const parts = cal === 'solar'
-    ? [`${solar.y}년 ${solar.m}월 ${solar.d}일 ${wd}요일`, other, `만 ${koreanAge(solar.y, solar.m, solar.d)}세`]
-    : [`${other} ${wd}요일`, `만 ${koreanAge(solar.y, solar.m, solar.d)}세`];
-  setInfo(dateMsg, [parts.filter(Boolean).join(', '), yearGuessNote].filter(Boolean).join(' '));
-  return solar;
 }
 
 // 달력 아래: 음력이면 그해 윤달 안내. 윤달이 없는 해에는 '음력 윤달'을 고를 수 없게
@@ -183,48 +164,11 @@ function updateCalendarHint(d) {
   else setInfo(calMsg, `${y}년 음력은 ${leap}월에 윤달이 있어요.`);
 }
 
-// 시각 바로 아래: 어느 시진인지, 경계나 23시대면 그 점도
-function updateTimePreview() {
-  const t = parseTime(timeEl.value);
-  if (!t || form.elements.timeMode.value !== 'exact') { if (!timeMsg.classList.contains('is-error')) setInfo(timeMsg, ''); return; }
-  const lonVal = form.elements.longitude.value;
-  const lon = lonVal === 'none' ? null : Number(lonVal);
-  const solar = (() => { try { return updateDateSilently(); } catch { return null; } })();
-  let lh = t.hour, lmin = t.minute;
-  if (lon !== null) {
-    const base = solar ? seoulWallTimeToUtc(solar.y, solar.m, solar.d, t.hour, t.minute).utcMs : Date.UTC(2000, 0, 1, t.hour, t.minute) - 9 * 3600e3;
-    const local = new Date(base + lon * 240000);
-    lh = local.getUTCHours(); lmin = local.getUTCMinutes();
-  }
-  const minutes = lh * 60 + lmin;
-  const branch = Math.floor((minutes + 60) / 120) % 12;
-  const city = form.elements.longitude.selectedOptions[0].text;
-  const pad2 = (n) => String(n).padStart(2, '0');
-  let text = `${SIJIN_NAMES[branch]}예요 (${lon === null ? '보정 없음' : `${city} 기준 보정 ${pad2(lh)}:${pad2(lmin)}`}).`;
-  const toBoundary = Math.min(...[-60, 60, 180, 300, 420, 540, 660, 780, 900, 1020, 1140, 1260, 1380].map((b) => Math.abs(minutes - b)), Math.abs(minutes - 1440 - 60));
-  if (toBoundary <= 10) text += ' 시진 경계에 가까워 출생지 설정에 따라 달라질 수 있어요.';
-  if (lh === 23) text += ' 23시대라 "자시 기준"에 따라 일주가 달라져요.';
-  setInfo(timeMsg, text);
-}
-function updateDateSilently() {
-  const d = parseDate(dateEl.value);
-  const cal = form.elements.calendar.value;
-  if (!d) return null;
-  if (cal === 'solar') return isValidSolar(d.year, d.month, d.day) ? { y: d.year, m: d.month, d: d.day } : null;
-  return lunarToSolar(d.year, d.month, d.day, cal === 'lunar-leap');
-}
-
 function setInfo(msgEl, text) {
   msgEl.textContent = text;
   msgEl.classList.remove('is-error');
 }
 
-// 접힌 "계산 기준"에도 지금 값이 보이게
-function updateBasisSummary() {
-  const city = form.elements.longitude.selectedOptions[0].text;
-  const zi = form.elements.ziRule.value === 'ya' ? '야자시' : '정자시';
-  document.getElementById('basis-summary').textContent = `${city === '보정하지 않음' ? '경도 보정 없음' : city}, ${zi}`;
-}
 
 function setMsg(el, msgEl, text) {
   msgEl.textContent = text;
@@ -261,7 +205,7 @@ function readInput(f) {
     gender: f.get('gender'),
     longitude: lon === 'none' ? null : Number(lon),
     city: f.get('city'),
-    ziRule: f.get('ziRule'),
+    ziRule: f.get('ziRule') === 'ya' ? 'ya' : 'jeong', // 화면에서는 정자시로 고정. 예전 링크의 야자시는 그대로 존중
   };
 }
 
@@ -273,7 +217,7 @@ function validate() {
   else if (!d) { setMsg(dateEl, dateMsg, '연도 4자리, 월 2자리, 일 2자리로 넣어 주세요. 예: 1990.05.15'); ok = false; }
   else if (d.month < 1 || d.month > 12) { setMsg(dateEl, dateMsg, '월은 01에서 12 사이로 넣어 주세요.'); ok = false; }
   else if (d.day < 1 || d.day > 31) { setMsg(dateEl, dateMsg, '일은 01에서 31 사이로 넣어 주세요.'); ok = false; }
-  else if (!updateDatePreview()) ok = false;
+  else if (!checkDate()) ok = false;
   if (form.elements.timeMode.value === 'exact' && !parseTime(timeEl.value)) {
     setMsg(timeEl, timeMsg, '시각을 24시간 4자리로 넣어 주세요. 예: 오후 2시 30분은 1430');
     ok = false;
@@ -289,6 +233,12 @@ function formToParams() {
 }
 
 function paramsToForm(params) {
+  // 예전 시진 링크를 고칠 때는 그 시진의 가운데 시각을 넣어 둔다
+  if (params.get('timeMode') === 'sijin' && params.has('sijin')) {
+    params = new URLSearchParams(params);
+    params.set('timeMode', 'exact');
+    params.set('time', `${String((Number(params.get('sijin')) * 2) % 24).padStart(2, '0')}:30`);
+  }
   for (const el of form.elements) {
     if (!el.name || !params.has(el.name)) continue;
     if (el.type === 'radio') el.checked = el.value === params.get(el.name);
@@ -334,7 +284,7 @@ function buildNotes(input, r) {
     if (r.terms.next.ms - r.utcMs < day) notes.push(`${r.terms.next.name} 절입(${kst(r.terms.next.ms)}) 전에 태어나 아직 ${ieyo(monthName)}.`);
     if (r.localTime.h === 23) {
       notes.push(input.ziRule === 'jeong'
-        ? '23시 이후 출생이라 다음 날 일주로 계산했어요(정자시). 자정에 날짜를 바꾸려면 "계산 기준 바꾸기"에서 야자시를 고르세요.'
+        ? '23시 이후 출생이라 다음 날 일주로 계산했어요(정자시 기준). 학파에 따라 자정까지는 그날로 보기도 해요(야자시).'
         : '야자시 기준이라 일주는 그날 그대로 두고, 시주는 다음 날 일간으로 정했어요.');
     }
   }
@@ -555,19 +505,11 @@ function render(input, r) {
 
 
       <section class="export" aria-labelledby="h-export">
-        <h2 id="h-export">보관과 공유</h2>
+        <h2 id="h-export">공유</h2>
         <div class="export-actions">
           <button type="button" class="btn" data-action="share">링크 만들기</button>
           <button type="button" class="btn" data-action="copy-text">결과를 글로 복사</button>
           <button type="button" class="btn" data-action="print">인쇄 또는 PDF</button>
-          <button type="button" class="btn" data-action="save">이 기기에 저장</button>
-        </div>
-        <div class="share" id="save-box" hidden>
-          <p>누구의 사주인지 별칭을 붙여 이 기기에만 저장해요. 조회 화면에서 바로 고를 수 있어요.</p>
-          <div class="share-row">
-            <input class="text" id="save-label" type="text" maxlength="12" placeholder="예: 나, 엄마" aria-label="별칭" enterkeyhint="done">
-            <button type="button" class="btn btn-primary" data-action="save-confirm">저장</button>
-          </div>
         </div>
         <div class="share" id="share" hidden>
           <p>이 링크에는 생년월일시와 성별이 그대로 들어가요. 링크를 받은 사람은 그 정보를 볼 수 있어요.</p>
@@ -630,31 +572,7 @@ function showError(message) {
   errorEl.hidden = false;
 }
 
-// ---------- 이 기기에 저장한 사람들 ----------
-function loadProfiles() {
-  try {
-    let list = JSON.parse(localStorage.getItem(PROFILE_KEY) || '[]');
-    const legacy = localStorage.getItem(STORAGE_KEY);
-    if (legacy) {
-      if (!list.some((p) => p.params === legacy)) list.unshift({ label: '저장한 입력', params: legacy });
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(list));
-    }
-    return Array.isArray(list) ? list : [];
-  } catch {
-    return [];
-  }
-}
-function storeProfiles(list) {
-  localStorage.setItem(PROFILE_KEY, JSON.stringify(list.slice(0, PROFILE_MAX)));
-}
-function saveProfile(label, params) {
-  const list = loadProfiles().filter((p) => p.label !== label && p.params !== params);
-  list.unshift({ label, params });
-  storeProfiles(list);
-}
 
-// ---------- 보관과 공유 ----------
 function setStatus(text) {
   const el = document.getElementById('status');
   if (el) el.textContent = text;
@@ -684,22 +602,6 @@ function handleResultAction(e, params) {
     copy(resultEl.dataset.text, '결과를 글로 복사했어요.');
   } else if (action === 'print') {
     window.print();
-  } else if (action === 'save') {
-    const box = document.getElementById('save-box');
-    box.hidden = false;
-    document.getElementById('save-label').focus();
-    setStatus('');
-  } else if (action === 'save-confirm') {
-    const label = document.getElementById('save-label').value.trim() || '나';
-    try {
-      saveProfile(label, params.toString());
-      document.getElementById('save-box').hidden = true;
-      const c = label.slice(-1).charCodeAt(0) - 0xac00;
-      const ro = c >= 0 && c < 11172 && c % 28 !== 0 && c % 28 !== 8 ? '으로' : '로';
-      setStatus(`"${label}"${ro} 이 기기에 저장했어요. 조회 화면에서 바로 고를 수 있어요. 공용 기기라면 조회 화면에서 지워 주세요.`);
-    } catch {
-      setStatus('이 브라우저에서는 저장할 수 없어요.');
-    }
   }
 }
 
@@ -717,31 +619,9 @@ function initResult() {
     document.querySelector('.retry').hash = `edit&${params}`;
     document.getElementById('edit-link').hash = `edit&${params}`;
     resultEl.addEventListener('click', (e) => handleResultAction(e, params));
-    resultEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && e.target.id === 'save-label') { e.preventDefault(); handleResultAction({ target: resultEl.querySelector('[data-action="save-confirm"]') }, params); }
-    });
   } catch (e) {
     showError(e.message);
   }
-}
-
-function renderProfiles() {
-  const box = document.getElementById('profiles');
-  const list = loadProfiles();
-  box.hidden = list.length === 0;
-  document.getElementById('profile-chips').innerHTML = list.map((p, i) => {
-    const q = new URLSearchParams(p.params);
-    return `<li>
-      <button type="button" class="chip" data-profile="${i}">${esc(p.label)}<small>${esc(q.get('date') || '')}</small></button>
-      <button type="button" class="chip-x" data-remove="${i}" aria-label="${esc(p.label)} 지우기">×</button>
-    </li>`;
-  }).join('');
-}
-
-function refreshPreviews() {
-  updateDatePreview();
-  updateTimePreview();
-  updateBasisSummary();
 }
 
 function advanceFromDate() {
@@ -751,13 +631,12 @@ function advanceFromDate() {
 }
 
 function initForm() {
+  try { OLD_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k)); } catch { /* 저장소를 쓸 수 없는 환경 */ }
   bindMask(dateEl, formatDate, normalizeDateText, (typed) => {
-    const solar = updateDatePreview();
-    updateTimePreview();
+    const solar = checkDate();
     if (typed && solar && dateEl.value.length === 10) advanceFromDate();
   });
   bindMask(timeEl, formatTime, normalizeTimeText, (typed) => {
-    updateTimePreview();
     if (typed && parseTime(timeEl.value) && timeEl.value.length === 5) form.querySelector('button[type="submit"]').focus();
   });
   dateEl.addEventListener('blur', () => { if (dateEl.value && !parseDate(dateEl.value)) setMsg(dateEl, dateMsg, '연도 4자리, 월 2자리, 일 2자리로 넣어 주세요. 예: 1990.05.15'); });
@@ -765,45 +644,28 @@ function initForm() {
   dateEl.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (updateDatePreview()) advanceFromDate();
+    if (checkDate()) advanceFromDate();
     else if (!dateMsg.classList.contains('is-error')) setMsg(dateEl, dateMsg, '생년월일을 숫자 8자리로 넣어 주세요. 예: 19900515');
   });
-  form.addEventListener('change', () => { syncForm(); refreshPreviews(); });
+  form.addEventListener('change', () => { syncForm(); checkDate(); });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     calculate({ showLoading: true });
   });
-  form.addEventListener('click', (e) => {
-    const t = e.target.closest('button');
-    if (!t) return;
-    if (t.dataset.action === 'example') {
-      location.assign(`${new URL('result.html', location.href)}#${EXAMPLE_PARAMS}`);
-    } else if (t.dataset.profile) {
-      const p = loadProfiles()[+t.dataset.profile];
-      if (!p) return;
-      paramsToForm(new URLSearchParams(p.params));
-      refreshPreviews();
-      form.querySelector('button[type="submit"]').focus();
-    } else if (t.dataset.remove) {
-      const list = loadProfiles();
-      list.splice(+t.dataset.remove, 1);
-      try { storeProfiles(list); } catch { showError('이 브라우저에서는 저장한 입력을 지울 수 없어요.'); }
-      renderProfiles();
-    } else if (t.dataset.action === 'forget-all') {
-      try { localStorage.removeItem(PROFILE_KEY); localStorage.removeItem(STORAGE_KEY); } catch { showError('이 브라우저에서는 저장한 입력을 지울 수 없어요.'); }
-      renderProfiles();
-    }
-  });
 
-  renderProfiles();
   if (location.hash.length > 1) {
     const params = new URLSearchParams(location.hash.slice(1));
+    // 시진 선택이 있던 때 만든 링크는 입력 화면에 그 칸이 없으니 결과 화면이 바로 읽는다
+    if (params.get('timeMode') === 'sijin' && !params.has('edit')) {
+      location.replace(`${new URL('result.html', location.href)}#${params}`);
+      return;
+    }
     history.replaceState(null, '', location.pathname);
     paramsToForm(params);
     if (!params.has('edit')) calculate();
   }
   syncForm();
-  refreshPreviews();
+  checkDate();
 }
 
 if (form) initForm();
