@@ -1,6 +1,6 @@
 // 입력 처리와 결과 출력. 디자인 규칙은 DESIGN.md를 따릅니다.
 
-import { calculateSaju, yearPillarAt } from './saju/pillars.js';
+import { calculateSaju, yearPillarAt, ipchunOf } from './saju/pillars.js';
 import { STEMS, STEMS_HANJA, BRANCHES, BRANCHES_HANJA, ELEMENTS, ELEMENTS_HANJA, stemElement, branchElement } from './saju/ganji.js';
 import { JIJANGGAN, sipsin, sipsinOfBranch, unsung, elementCount, sipsinCount, YINYANG } from './saju/analysis.js';
 
@@ -16,6 +16,8 @@ const ganjiKo = (p) => `${STEMS[p.stem]}${BRANCHES[p.branch]}`;
 const ganjiHanja = (p) => `${STEMS_HANJA[p.stem]}${BRANCHES_HANJA[p.branch]}`;
 // 자개 조각처럼 글자마다 다른 빛이 걸리도록 그라데이션 위치를 어긋나게 둠
 const NACRE_POS = [6, 58, 34, 88, 72, 20, 48, 96];
+// 이 사이트가 보는 해. 입춘부터 그해 세운이 시작됨
+const TARGET_YEAR = 2027;
 const SIPSIN_ORDER = ['비견', '겁재', '식신', '상관', '편재', '정재', '편관', '정관', '편인', '정인'];
 
 // 받침 유무에 따라 '이에요/예요'
@@ -248,9 +250,11 @@ function render(input, r) {
       ? `${daeun.forward ? '순행' : '역행'}, 대운수 ${daeun.daeunSu}. ${SIJIN_NAMES[input.sijin]} 가운데 시각 기준이라 1년 정도 차이가 날 수 있어요.`
       : `${daeun.forward ? '순행' : '역행'}, 대운수 ${r.unknownTime.daeunSuRange.join('~')}(시각 모름). 아래 나이는 정오 출생 기준이에요.`;
 
-  const sy = yearPillarAt(now);
+  const sy = yearPillarAt(ipchunOf(TARGET_YEAR) + 3600e3);
+  const ip = new Date(ipchunOf(TARGET_YEAR) + 9 * 3600e3);
   const seun = `
-    <p class="seun"><span class="hanja">${STEMS_HANJA[sy.stem]}${BRANCHES_HANJA[sy.branch]}</span>${sy.year}년은 ${ieyo(ganjiKo(sy) + '년')}. 일간 기준으로 천간은 ${sipsin(dayStem, sy.stem)}, 지지는 ${ieyo(sipsinOfBranch(dayStem, sy.branch))}.</p>`;
+    <p class="seun"><span class="hanja">${STEMS_HANJA[sy.stem]}${BRANCHES_HANJA[sy.branch]}</span>${sy.year}년은 ${ieyo(ganjiKo(sy) + '년')}. 일간 기준으로 천간은 ${sipsin(dayStem, sy.stem)}, 지지는 ${ieyo(sipsinOfBranch(dayStem, sy.branch))}.</p>
+    <p class="section-lede">사주에서 ${sy.year}년은 양력 1월 1일이 아니라 입춘(${ip.getUTCMonth() + 1}월 ${ip.getUTCDate()}일 ${pad(ip.getUTCHours())}:${pad(ip.getUTCMinutes())})부터 시작해요.</p>`;
 
   const notes = buildNotes(input, r).map((n) => `<p>※ ${esc(n)}</p>`).join('');
   const dm = pillars.day.stem;
@@ -285,7 +289,7 @@ function render(input, r) {
         <div class="daeun-scroll"><ol class="daeun">${daeunItems}</ol></div>
       </section>
 
-      <section aria-labelledby="h-seun"><h3 id="h-seun">올해 세운</h3>${seun}</section>
+      <section aria-labelledby="h-seun"><h3 id="h-seun">${sy.year}년 세운</h3>${seun}</section>
 
       <section class="export" aria-labelledby="h-export">
         <h3 id="h-export">보관과 공유</h3>
@@ -313,7 +317,7 @@ function plainText(input, r, dateLine, timeText, g, counts, sy) {
   const p = r.pillars;
   const line = (n, x) => `${n} ${x ? `${ganjiHanja(x)}(${ganjiKo(x)})` : '모름'}`;
   return [
-    `사주 명식: ${dateLine}, ${timeText}, ${g}`,
+    `SAJU 명식: ${dateLine}, ${timeText}, ${g}`,
     [line('시주', p.hour), line('일주', p.day), line('월주', p.month), line('연주', p.year)].join(' / '),
     `오행: ${ELEMENTS.map((e, i) => `${e} ${counts[i]}`).join(', ')}`,
     `대운(${r.daeun.forward ? '순행' : '역행'}): ${r.daeun.list.map((d) => `${d.age}세 ${ganjiKo(d)}`).join(', ')}`,

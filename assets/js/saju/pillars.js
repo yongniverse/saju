@@ -163,3 +163,8 @@ export function yearPillarAt(ms) {
   const year = ms >= ipchun ? kstYear : kstYear - 1;
   return { year, stem: mod(year - 4, 10), branch: mod(year - 4, 12) };
 }
+
+// 특정 해의 입춘 시각(UTC ms)
+export function ipchunOf(year) {
+  return TERMS[year - TERM_START_YEAR][1] * 60000;
+}

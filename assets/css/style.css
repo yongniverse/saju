@@ -36,8 +36,22 @@ h2 { font-size: 1.375rem; line-height: 1.4; font-weight: 700; }
 h3 { font-size: 1.125rem; line-height: 1.4; font-weight: 700; }
 p { margin: 0; }
 
-.masthead { max-width: 480px; margin-bottom: var(--sp-xl); }
-.masthead p { margin-top: var(--sp-sm); color: var(--ink-soft); word-break: keep-all; overflow-wrap: anywhere; }
+/* 머리: 왼쪽 제목, 오른쪽 자개 연꽃 */
+.masthead {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "title lotus" "text lotus";
+  align-items: end;
+  column-gap: var(--sp-lg);
+  margin-bottom: var(--sp-xl);
+}
+.masthead h1 { grid-area: title; font-size: 3rem; line-height: 1.1; letter-spacing: 0.04em; }
+.masthead p { grid-area: text; align-self: start; margin-top: var(--sp-md); font-size: 1.0625rem; line-height: 1.6; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.lotus { grid-area: lotus; width: 260px; height: auto; margin: -24px 0 -28px; }
+.lotus .p { fill: #fff; stroke: #000; stroke-width: 3.2; stroke-linejoin: round; }
+.lotus .vein { fill: none; stroke: #000; stroke-width: 1.4; stroke-opacity: 0.4; stroke-linecap: round; }
+.lotus .stem { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+.lotus .seed { fill: #000; fill-opacity: 0.6; }
 
 /* 폼 */
 .form { max-width: 480px; display: grid; gap: var(--sp-lg); }
@@ -224,7 +238,9 @@ select.text {
 
 @media (max-width: 560px) {
   body { padding: var(--sp-lg) var(--sp-md) var(--sp-xl); }
-  h1 { font-size: 1.5rem; }
+  .masthead h1 { font-size: 2.25rem; }
+  .masthead { grid-template-areas: "title lotus" "text text"; column-gap: var(--sp-sm); }
+  .lotus { width: 104px; margin: -12px -4px -8px 0; }
   .plate { padding: 24px 4px 20px; }
   .glyph { font-size: 2.75rem; }
   .table { font-size: 0.875rem; }
@@ -244,7 +260,7 @@ select.text {
   .plate::before { display: none; }
   .glyph { background: none; color: #000; }
   body { max-width: none; padding: 0; }
-  .form, .export, .error, .masthead p { display: none !important; }
+  .form, .export, .error, .masthead p, .lotus { display: none !important; }
   .result { margin-top: var(--sp-md); }
   .plate.is-new { animation: none; }
   .daeun-scroll { overflow: visible; }
