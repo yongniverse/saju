@@ -7,6 +7,10 @@ import {
   EL_NAME, EL_HANJA, ELEMENT_MISSING, ELEMENT_OVER, HEALTH, HEALTH_NOTE, BOOST,
   WEALTH, CAREER_TYPE, JOB_MOVE, LOVE, YEAR_TOPIC, MONTH_KEYWORD, MONTH_ADVICE, BASIS_NOTE,
 } from './texts.js';
+
+// "일·책임"을 문장 속에서 읽히게 "일과 책임"으로
+const batchim = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; };
+const andPhrase = (kw) => kw.replace(/(.+)·(.+)/, (_, a, b) => `${a}${batchim(a) ? '과' : '와'} ${b}`);
 import { sipsinOfBranch } from './analysis.js';
 import { mod } from './ganji.js';
 
@@ -79,7 +83,7 @@ export function composeReading(r, input, targetYear) {
     grade: yearGrade,
     lines: [
       YEAR_TOPIC.overall[yearGrade],
-      `올해 천간은 ${seun.stemGod}, 지지는 ${ieyo(seun.branchGod)}. 올해의 화두는 ${ieyo([...new Set([GROUP_OF[seun.stemGod], GROUP_OF[seun.branchGod]])].map((g) => MONTH_KEYWORD[g]).join(', '))}.`,
+      `올해 천간은 ${seun.stemGod}, 지지는 ${ieyo(seun.branchGod)}. 올해의 화두는 ${ieyo([...new Set([GROUP_OF[seun.stemGod], GROUP_OF[seun.branchGod]])].map((g) => andPhrase(MONTH_KEYWORD[g])).join(', '))}.`,
       daeun ? (daeun.age === age ? `${targetYear}년에 ${ganji(daeun.stem, daeun.branch)} 대운이 새로 시작돼요. 10년 흐름이 바뀌는 해라 생활의 큰 틀을 다시 짜기 좋아요.` : `${targetYear}년은 ${daeun.age}세부터 이어지는 ${ganji(daeun.stem, daeun.branch)} 대운 안에 있어요.`) : null,
       best.length ? `힘을 모으기 좋은 달은 ${best.map((m) => m.label).join(', ')} 무렵이에요.` : '뚜렷하게 튀는 기회 달은 없어, 한 해를 고르게 쓰는 편이 좋아요.',
       worst.length ? `속도를 늦출 달은 ${worst.map((m) => m.label).join(', ')} 무렵이에요.` : null,

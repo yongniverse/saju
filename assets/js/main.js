@@ -291,57 +291,83 @@ const paras = (lines) => lines.map((l) => `<p>${esc(l)}</p>`).join('');
 const moreReading = (label, content) => `<details class="reading-more"><summary>${label}</summary>${content}</details>`;
 const monthLine = (label, months) => (months.length ? `<p class="pick"><span>${label}</span>${esc(months.join(', '))}</p>` : '');
 
+let currentMonths = [];
+const GRADE_KEY = { 기회: 'good', 보통: 'even', 조심: 'care' };
+// "일·책임, 공부·문서" 같은 묶음을 문장에 넣을 수 있게 "일과 책임, 공부와 문서"로
+const kwPhrase = (kw) => kw.replace(/(.+)·(.+)/, (_, a, b) => `${a}${hasBatchim(a) ? '과' : '와'} ${b}`);
+const hasBatchim = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; };
+
+// 달 하나를 고르면 띠 아래에 보여 줄 설명
+function monthDetail(m) {
+  const kw = m.keywords.map(kwPhrase);
+  return `
+    <p class="md-head"><strong>${esc(m.label)}</strong>${gradeChip(m.eval.grade)}<span class="md-range">${esc(m.range)}, ${esc(m.name)}</span></p>
+    <p>${esc(m.advice)}이에요. ${esc(kw.join(', '))} 쪽에 기운이 모여요.</p>`;
+}
+
 function renderReading(R) {
   const y = R.year;
-  const monthRows = y.months.map((m) => `
-    <li class="month">
-      <span class="m-when"><strong>${esc(m.label)}</strong><small>${esc(m.range)}</small></span>
-      <span class="m-name">${esc(m.name)}</span>
-      ${gradeChip(m.eval.grade)}
-      <span class="m-kw">${esc(m.keywords.join(', '))}</span>
-    </li>`).join('');
+  const months = y.months;
+  const first = Math.max(0, months.findIndex((m) => m.eval.grade === '기회'));
+  const strip = `
+    <div class="strip" role="group" aria-label="${esc(y.title)} 달별 흐름">
+      ${months.map((m, i) => `<button type="button" class="strip-cell is-${GRADE_KEY[m.eval.grade]}${i === first ? ' is-on' : ''}" data-action="month" data-i="${i}" aria-pressed="${i === first}" aria-label="${esc(m.label)} ${m.eval.grade}"><span>${esc(m.label.replace(/^\d+년 /, ''))}</span>${/년/.test(m.label) ? `<small>${esc(m.label.slice(2, 4))}년</small>` : ''}</button>`).join('')}
+    </div>
+    <ul class="strip-legend" aria-hidden="true"><li class="is-good">기회</li><li class="is-even">보통</li><li class="is-care">조심</li></ul>
+    <div class="month-detail" id="month-detail" aria-live="polite">${monthDetail(months[first])}</div>`;
+
+  // 분야 네 개: 한 줄 결론이 곧 펼치기 버튼. 펼치면 근거와 자세한 풀이
   const topic = (id, title, data, pickLabel, extra = '') => `
-    <section class="reading" aria-labelledby="${id}">
-      <div class="sec-head"><h2 id="${id}">${title}</h2>${gradeChip(data.grade, data === R.health ? HEALTH_GRADE_LABEL[data.grade] : undefined)}</div>
-      <p class="lead">${esc(data.yearLines[0])}</p>
-      ${pickLabel ? monthLine(pickLabel, data.months) : ''}
-      ${data.note ? `<p class="section-lede">${esc(data.note)}</p>` : ''}
-      ${moreReading(`${title} 자세히`, (data.type ? `<h3>${esc(data.type.title)}</h3>` : '') + paras(data.lines) + paras(data.yearLines.slice(1)) + extra)}
-    </section>`;
+    <details class="topic" id="${id}">
+      <summary>
+        <span class="topic-name">${title}</span>
+        ${gradeChip(data.grade, data === R.health ? HEALTH_GRADE_LABEL[data.grade] : undefined)}
+        <span class="topic-line">${esc(data.yearLines[0])}</span>
+      </summary>
+      <div class="topic-body">
+        ${pickLabel ? monthLine(pickLabel, data.months) : ''}
+        ${data.type ? `<h3>${esc(data.type.title)}</h3>` : ''}
+        ${paras(data.lines)}${paras(data.yearLines.slice(1))}
+        ${extra}
+      </div>
+    </details>`;
+
   return `
-    <section class="reading" aria-labelledby="h-me">
+    <section class="reading card card-year" aria-labelledby="h-year">
+      <div class="sec-head"><h2 id="h-year">${esc(y.title)}</h2>${gradeChip(y.grade)}</div>
+      <p class="year-lead">${esc(y.lines[0])}</p>
+      ${strip}
+      ${moreReading('올해 풀이 자세히', `${paras(y.lines.slice(1))}<p class="section-lede">사주에서 한 해는 입춘(${esc(months[0].range.split('~')[0])})부터 시작하고, 달도 절기에 맞춰 바뀌어요.</p>`)}
+    </section>
+
+    <section class="reading card" aria-labelledby="h-topics">
+      <h2 id="h-topics">분야별 2027년</h2>
+      <div class="topics">
+        ${topic('t-money', '재물', R.wealth, '돈 흐름이 좋은 달')}
+        ${topic('t-job', '직업과 이직', R.career, '일이 잘 풀리는 달', `
+          <div class="verdict">
+            <h3>2027년에 이직해도 될까요?</h3>
+            <p class="lead">${esc(R.career.move.title)}</p>
+            <p>${esc(R.career.move.text)}</p>
+          </div>`)}
+        ${topic('t-love', '연애와 결혼', R.love, '인연이 가까워지는 달')}
+        ${topic('t-health', '건강', R.health)}
+      </div>
+      ${R.health.note ? `<p class="section-lede topics-note">${esc(R.health.note)}</p>` : ''}
+    </section>
+
+    <section class="reading card" aria-labelledby="h-me">
       <h2 id="h-me">타고난 성향</h2>
       <p class="lead">${esc(R.personality.lines[0])}</p>
       ${moreReading('성향 자세히', paras([R.personality.lead, ...R.personality.lines.slice(1)]))}
     </section>
 
-    <section class="reading" aria-labelledby="h-year">
-      <div class="sec-head"><h2 id="h-year">${esc(y.title)} 흐름</h2>${gradeChip(y.grade)}</div>
-      <p class="lead">${esc(y.lines[0])}</p>
-      ${moreReading('연간 풀이와 월별 흐름', `${paras(y.lines.slice(1))}
-        <ol class="months">${monthRows}</ol>
-        <p class="section-lede">사주에서 한 해는 입춘(${esc(y.months[0].range.split('~')[0])})부터 시작하고, 달도 절기에 맞춰 바뀌어요.</p>`)}
-    </section>
-
-    ${topic('h-money', '재물', R.wealth, '돈 흐름이 좋은 달')}
-    ${topic('h-job', '직업과 이직', R.career, '일이 잘 풀리는 달', `
-      <div class="verdict">
-        <h3>2027년에 이직해도 될까요?</h3>
-        <p class="lead">${esc(R.career.move.title)}</p>
-        <p>${esc(R.career.move.text)}</p>
-      </div>`)}
-    ${topic('h-love', '연애와 결혼', R.love, '인연이 가까워지는 달')}
-    ${topic('h-health', '건강 관리', R.health)}
-
-    <section class="reading" aria-labelledby="h-do">
-      <h2 id="h-do">해볼 일과 피할 일</h2>
-      ${R.advice.doList.map((d) => `<p class="lead">${esc(d.act)}</p>`).join('')}
-      <details class="reading-more">
-      <summary>생활 팁 자세히</summary>
+    <section class="reading card" aria-labelledby="h-do">
+      <h2 id="h-do">올해 해볼 일</h2>
       <ul class="do-list">
         ${R.advice.doList.map((d) => `
           <li>
-            <strong>${EL_NAME[d.el]} 기운</strong>
+            <strong>${esc(d.act)}</strong>
             <dl>
               <div><dt>색</dt><dd>${esc(d.color)}</dd></div>
               <div><dt>방향</dt><dd>${esc(d.direction)}</dd></div>
@@ -351,7 +377,6 @@ function renderReading(R) {
       </ul>
       ${R.advice.reduce.length ? `<h3>줄일 일</h3>${paras(R.advice.reduce)}` : ''}
       ${R.advice.calmMonths.length ? `<p class="pick"><span>쉬어 갈 달</span>${esc(R.advice.calmMonths.join(', '))}</p>` : ''}
-      </details>
     </section>`;
 }
 
@@ -365,14 +390,14 @@ function render(input, r) {
   const timeText = r.bySijin ? SIJIN_NAMES[input.sijin] : r.timeKnown ? `${pad(input.hour)}:${pad(input.minute)}` : '시각 입력 안함';
   const dateLine = `양력 ${sd.y}년 ${sd.m}월 ${sd.d}일` + (ld ? `, 음력 ${ld.y}년 ${ld.isLeap ? '윤' : ''}${ld.m}월 ${ld.d}일` : '');
 
-  const boardLabel = cols.map(([, n, p]) => `${n} ${p ? ganjiKo(p) : '모름'}`).join(', ');
+  const boardLabel = cols.map(([, n, p, key]) => (p ? `${n} ${ganjiKo(p)}(${key === 'day' ? '일간' : sipsin(dayStem, p.stem)}, ${sipsinOfBranch(dayStem, p.branch)})` : `${n} 모름`)).join(', ');
   const board = `
     <div class="plate is-new" role="img" aria-label="명식: ${boardLabel}">
       ${cols.map(([h, n, p, key], i) => `
         <div class="pillar${key === 'day' ? ' is-day' : ''}">
           <span class="pillar-name">${n}</span>
-          ${p ? `<span class="glyph" style="--pos: ${NACRE_POS[i * 2]}%">${STEMS_HANJA[p.stem]}</span><span class="glyph" style="--pos: ${NACRE_POS[i * 2 + 1]}%">${BRANCHES_HANJA[p.branch]}</span><span class="reading">${ganjiKo(p)}</span>`
-              : `<span class="glyph is-empty">-</span><span class="glyph is-empty">-</span><span class="reading">모름</span>`}
+          ${p ? `<span class="god">${key === 'day' ? '나' : sipsin(dayStem, p.stem)}</span><span class="glyph" style="--pos: ${NACRE_POS[i * 2]}%">${STEMS_HANJA[p.stem]}</span><span class="glyph" style="--pos: ${NACRE_POS[i * 2 + 1]}%">${BRANCHES_HANJA[p.branch]}</span><span class="god">${sipsinOfBranch(dayStem, p.branch)}</span><span class="reading">${ganjiKo(p)}</span>`
+              : `<span class="god">&nbsp;</span><span class="glyph is-empty">-</span><span class="glyph is-empty">-</span><span class="god">&nbsp;</span><span class="reading">모름</span>`}
         </div>`).join('')}
     </div>`;
 
@@ -381,11 +406,8 @@ function render(input, r) {
     <div class="table-wrap"><table class="table">
       <thead><tr><th scope="col"><span class="sr-only">항목</span></th>${cols.map(([h, n]) => `<th scope="col">${n}</th>`).join('')}</tr></thead>
       <tbody>
-        <tr><th scope="row">천간 십성</th>${cell((p) => (p === pillars.day ? '일간' : sipsin(dayStem, p.stem)))}</tr>
-        <tr><th scope="row">천간</th>${cell((p) => `<span class="hanja">${STEMS_HANJA[p.stem]}</span><span class="sub">${STEMS[p.stem]} ${ELEMENTS[stemElement(p.stem)]}</span>`)}</tr>
-        <tr><th scope="row">지지</th>${cell((p) => `<span class="hanja">${BRANCHES_HANJA[p.branch]}</span><span class="sub">${BRANCHES[p.branch]} ${ELEMENTS[branchElement(p.branch)]}</span>`)}</tr>
-        <tr><th scope="row">지지 십성</th>${cell((p) => sipsinOfBranch(dayStem, p.branch))}</tr>
-        <tr><th scope="row">지장간</th>${cell((p) => JIJANGGAN[p.branch].map((s) => STEMS[s]).join(' '))}</tr>
+        <tr><th scope="row">오행</th>${cell((p) => `${ELEMENTS_HANJA[stemElement(p.stem)]}${ELEMENTS[stemElement(p.stem)]}<br>${ELEMENTS_HANJA[branchElement(p.branch)]}${ELEMENTS[branchElement(p.branch)]}`)}</tr>
+        <tr><th scope="row">지장간</th>${cell((p) => JIJANGGAN[p.branch].map((s) => STEMS[s]).join(''))}</tr>
         <tr><th scope="row">12운성</th>${cell((p) => unsung(dayStem, p.branch))}</tr>
       </tbody>
     </table></div>`;
@@ -434,25 +456,26 @@ function render(input, r) {
   const notes = `<div class="notes">${buildNotes(input, r).map((n) => `<p>※ ${esc(n)}</p>`).join('')}</div>`;
   const showNotes = !r.timeKnown || r.localTime?.h === 23;
   const R = composeReading(r, input, TARGET_YEAR);
+  currentMonths = R.year.months;
   const dm = pillars.day.stem;
 
   resultEl.innerHTML = `
     <article class="result">
       <header class="result-head">
-        <h1>명식</h1>
-        <p>${dateLine}, ${timeText}, ${g} <a class="edit-link" id="edit-link" href="./">입력 수정</a></p>
+        <h1>내 사주</h1>
+        <p>${dateLine.split(', ').map((t) => `<span class="nb">${t}</span>`).join(', ')}, <span class="nb">${timeText}, ${g}</span> <a class="edit-link" id="edit-link" href="./">입력 수정</a></p>
       </header>
       ${board}
       ${showNotes ? notes : ''}
 
       ${renderReading(R)}
 
-      <details class="chart-details">
+      <details class="chart-details card">
       <summary>명식 자세히</summary>
       <p class="daymaster">일간은 <strong>${STEMS[dm]}${ELEMENTS[stemElement(dm)]}(${STEMS_HANJA[dm]}${ELEMENTS_HANJA[stemElement(dm)]})</strong>, ${YINYANG(dm)}의 ${ieyo(ELEMENTS[stemElement(dm)])}. 아래 십성과 12운성은 모두 일간을 기준으로 셉니다.</p>
       ${showNotes ? '' : notes}
 
-      <section aria-labelledby="h-wonguk"><h3 id="h-wonguk">원국</h3>${table}</section>
+      <section aria-labelledby="h-wonguk"><h3 id="h-wonguk">원국</h3><p class="section-lede">명식판의 여덟 글자를 오행, 지장간, 12운성으로 풀었어요.</p>${table}</section>
 
       <section aria-labelledby="h-el">
         <h3 id="h-el">오행</h3>
@@ -474,12 +497,12 @@ function render(input, r) {
       </details>
 
 
-      <section class="export" aria-labelledby="h-export">
-        <h2 id="h-export">공유</h2>
+      <section class="export card" aria-labelledby="h-export">
+        <h2 id="h-export">결과 보내기</h2>
         <div class="export-actions">
-          <button type="button" class="btn" data-action="share">링크 만들기</button>
-          <button type="button" class="btn" data-action="copy-text">결과를 글로 복사</button>
-          <button type="button" class="btn" data-action="print">인쇄 또는 PDF</button>
+          <button type="button" class="btn btn-primary" data-action="share">링크 만들기</button>
+          <button type="button" class="btn" data-action="copy-text">글로 복사</button>
+          <button type="button" class="btn" data-action="print">인쇄하기</button>
         </div>
         <div class="share" id="share" hidden>
           <p>이 링크에는 생년월일시와 성별이 그대로 들어가요. 링크를 받은 사람은 그 정보를 볼 수 있어요.</p>
@@ -566,6 +589,10 @@ function handleResultAction(e, params) {
     copy(document.getElementById('share-url').value, '링크를 복사했어요.');
   } else if (action === 'copy-text') {
     copy(resultEl.dataset.text, '결과를 글로 복사했어요.');
+  } else if (action === 'month') {
+    const btn = e.target.closest('[data-action]');
+    resultEl.querySelectorAll('.strip-cell').forEach((b) => { const on = b === btn; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+    document.getElementById('month-detail').innerHTML = monthDetail(currentMonths[Number(btn.dataset.i)]);
   } else if (action === 'print') {
     window.print();
   }

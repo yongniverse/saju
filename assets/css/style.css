@@ -1,6 +1,7 @@
 /* 흑칠 자개: 토큰은 DESIGN.md와 같은 값을 씁니다 */
 :root {
   color-scheme: dark;
+  --cinnabar: #D2604E;       /* 주칠: 옻칠 그릇의 붉은 칠. '조심' 등급에만 쓴다 */
   --bg: #000000;
   --field: #0D0C0D;
   --ink: #FBF6F8;            /* 흰색에 아주 옅은 분홍 */
@@ -59,7 +60,8 @@ main { width: 100%; max-width: 760px; margin-inline: auto; }
 body > :not(.motif-layer) { position: relative; z-index: 1; }
 h1, h2, h3 { margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
 /* 제목: 흰색에서 아주 옅은 분홍으로 넘어가는 글자 */
-h1, h2, h3, .sheen { background: var(--text-sheen); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; max-width: 100%; }
+h1, .sheen { background: var(--text-sheen); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; max-width: 100%; }
+h2, h3 { color: var(--ink); }
 h1 { font-size: 1.75rem; line-height: 1.35; font-weight: 700; letter-spacing: -0.02em; }
 h2 { font-size: 1.375rem; line-height: 1.4; font-weight: 700; }
 h3 { font-size: 1.125rem; line-height: 1.4; font-weight: 700; }
@@ -155,11 +157,13 @@ p { margin: 0; }
 .error { margin-top: var(--sp-md); color: var(--error); font-weight: 600; }
 
 /* 결과 */
-.retry { display: grid; place-items: center; margin-top: var(--sp-lg); text-decoration: none; }
+.retry { display: block; width: fit-content; margin: var(--sp-xl) auto 0; color: var(--ink-soft); text-underline-offset: 4px; }
+.retry:hover { color: var(--ink); }
 .result > section { margin-top: var(--sp-xl); }
 .result-head { text-align: center; }
 .result-head h1 { margin-inline: auto; }
 .result-head p { margin-top: var(--sp-xs); color: var(--ink-soft); }
+.nb { white-space: nowrap; }
 .notes { margin-top: var(--sp-md); font-size: 0.875rem; line-height: 1.55; color: var(--ink-soft); }
 .notes p { padding-left: 1.2em; text-indent: -1.2em; }
 .notes p + p { margin-top: 2px; }
@@ -204,6 +208,9 @@ p { margin: 0; }
 .glyph.is-empty { background: none; color: var(--ink-faint); }
 .plate.is-new .glyph { animation: nacre 1400ms cubic-bezier(0.25, 0.1, 0.25, 1) 120ms both; }
 @keyframes nacre { from { background-position: calc(var(--pos, 0%) + 60%) 0; } to { background-position: var(--pos, 0%) 0; } }
+.pillar .god { font-size: 0.75rem; color: var(--ink-faint); line-height: 1.2; }
+.pillar .god:first-of-type { margin-top: 8px; }
+.pillar .glyph + .god { margin-top: 2px; }
 .pillar .reading { margin-top: 14px; font-size: 0.9375rem; font-weight: 600; padding-bottom: 3px; border-bottom: 2px solid transparent; }
 .pillar.is-day .reading { border-bottom-color: #F8E3EC; }
 
@@ -266,28 +273,21 @@ p { margin: 0; }
 
 
 /* 풀이 */
-.result > .reading { margin-top: var(--sp-lg); padding-top: var(--sp-lg); border-top: 1px solid var(--line); }
+
 .reading p { margin-top: var(--sp-sm); word-break: keep-all; overflow-wrap: anywhere; }
 .reading .lead { margin-top: 12px; font-size: 1.0625rem; line-height: 1.65; }
 .reading h3 { font-size: 1.0625rem; }
 .sec-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-sm) 12px; }
-.verdict { margin-top: var(--sp-lg); padding: var(--sp-md); border: 1px solid var(--line-strong); border-radius: 12px; }
+.verdict { margin-top: var(--sp-lg); padding-top: var(--sp-md); border-top: 1px solid var(--line-strong); }
 .verdict .lead { margin-top: var(--sp-sm); }
 
 .grade { display: inline-flex; align-items: center; justify-content: center; min-height: 26px; padding: 0 12px; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--ink); -webkit-text-fill-color: currentColor; }
 .grade-good { background: var(--text-sheen); color: #000; }
-.grade-even { border: 1px solid var(--line-strong); }
-.grade-care { border: 1px dashed var(--ink-soft); }
+.grade-even { border: 1px solid var(--line-strong); color: var(--ink-soft); }
+.grade-care { border: 1px solid var(--cinnabar); color: var(--cinnabar); }
 
 .pick { color: var(--ink-soft); }
 .pick span { color: var(--ink); font-weight: 600; margin-right: 10px; }
-
-.months { list-style: none; margin: var(--sp-lg) 0 0; padding: 0; border-top: 1px solid var(--line-strong); }
-.month { display: grid; grid-template-columns: 10rem 5rem 4.5rem 1fr; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
-.m-when strong { display: block; font-weight: 700; }
-.m-when small { display: block; font-size: 0.8125rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.m-name { font-weight: 600; }
-.m-kw { font-size: 0.875rem; color: var(--ink-soft); }
 
 .do-list { list-style: none; margin: var(--sp-md) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--sp-md) var(--sp-lg); }
 .do-list li { border-top: 1px solid var(--line-strong); padding-top: var(--sp-sm); }
@@ -301,7 +301,7 @@ p { margin: 0; }
 .reading-more summary, .chart-details summary { cursor: pointer; padding-block: 10px; font-weight: 600; }
 .reading-more summary { font-size: 0.9375rem; }
 .reading-more summary:hover, .reading-more[open] summary { color: var(--ink); }
-.chart-details { margin-top: var(--sp-lg); padding-block: var(--sp-sm); border-block: 1px solid var(--line-strong); }
+
 .chart-details[open] { padding-bottom: var(--sp-lg); }
 
 @media screen and (min-width: 561px) and (max-height: 820px) {
@@ -312,10 +312,6 @@ p { margin: 0; }
 }
 
 @media (max-width: 560px) {
-  .month { grid-template-columns: 1fr auto; row-gap: 4px; }
-  .m-name { grid-column: 1; grid-row: 2; font-size: 0.875rem; color: var(--ink-soft); font-weight: 400; }
-  .month .grade { grid-column: 2; grid-row: 1; justify-self: end; }
-  .m-kw { grid-column: 2; grid-row: 2; text-align: right; }
   body { padding: var(--sp-lg) var(--sp-md) var(--sp-xl); }
   .masthead { margin-bottom: var(--sp-lg); }
   .masthead h1 { font-size: 3rem; }
@@ -327,7 +323,6 @@ p { margin: 0; }
   .table { font-size: 0.875rem; }
   .table th, .table td { padding-inline: 4px; }
   .gods-grid { grid-template-columns: repeat(5, 1fr); }
-  .export-actions .btn { flex: 1 1 calc(50% - 4px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -352,3 +347,134 @@ p { margin: 0; }
   .daeun .stack { font-size: 1.125rem; }
   .daeun .gods, .daeun .yr, .daeun .ko { font-size: 0.6875rem; }
 }
+
+/* 결과: 2027년 요약과 달 띠 */
+.year .sec-head h2 { font-size: 1.5rem; }
+.year-lead { margin-top: 12px; font-size: 1.1875rem; line-height: 1.6; font-weight: 600; word-break: keep-all; }
+.strip { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin-top: var(--sp-lg); }
+.strip-cell {
+  min-height: 48px; padding: 0; border: 1px solid transparent; border-radius: 6px;
+  font: 600 0.8125rem/1 var(--font); color: var(--ink-soft); background: rgba(255, 255, 255, 0.07); cursor: pointer;
+}
+.strip-cell span { display: block; }
+.strip-cell small { display: block; margin-top: 3px; font-size: 0.625rem; font-weight: 500; opacity: 0.75; }
+.strip-cell.is-good { background: var(--text-sheen); color: #000; }
+.strip-cell.is-care { background: rgba(210, 96, 78, 0.16); color: var(--cinnabar); border-color: rgba(210, 96, 78, 0.55); }
+.strip-cell.is-on { outline: 2px solid var(--ink); outline-offset: 2px; }
+.strip-cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.strip-legend { display: flex; gap: var(--sp-md); list-style: none; margin: 10px 0 0; padding: 0; font-size: 0.8125rem; color: var(--ink-soft); }
+.strip-legend li::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: rgba(255, 255, 255, 0.14); }
+.strip-legend .is-good::before { background: var(--text-sheen); }
+.strip-legend .is-care::before { background: rgba(210, 96, 78, 0.5); border: 1px solid var(--cinnabar); }
+.month-detail { margin-top: var(--sp-md); padding: 14px var(--sp-md); border-radius: 10px; background: rgba(0, 0, 0, 0.45); border: 1px solid var(--line); }
+.month-detail p { margin: 0; }
+.month-detail p + p { margin-top: 6px; color: var(--ink-soft); }
+.md-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.md-head strong { font-size: 1.0625rem; }
+.md-range { font-size: 0.875rem; color: var(--ink-faint); }
+
+/* 분야 네 줄: 줄 하나가 펼치기 */
+.topics { margin-top: var(--sp-sm); border-top: 1px solid var(--line-strong); }
+.topic { border-bottom: 1px solid var(--line); }
+.topic summary {
+  display: grid; grid-template-columns: 6.5rem auto 1fr 20px; align-items: center; gap: 6px 12px;
+  padding: 16px 2px; cursor: pointer; list-style: none;
+}
+.topic summary::-webkit-details-marker { display: none; }
+.topic summary::after {
+  content: ""; width: 8px; height: 8px; justify-self: end; margin-right: 4px;
+  border-right: 1.5px solid var(--ink-soft); border-bottom: 1.5px solid var(--ink-soft); transform: rotate(45deg) translateY(-3px); transition: transform 160ms ease;
+}
+.topic[open] summary::after { transform: rotate(-135deg) translateX(-2px); }
+.topic-name { font-weight: 700; }
+.topic-line { word-break: keep-all; line-height: 1.55; }
+.topic-body { padding: 0 2px var(--sp-lg); }
+.topic-body > :first-child { margin-top: 0; }
+.topic-body p { margin-top: var(--sp-sm); color: rgba(251, 246, 248, 0.86); line-height: 1.7; word-break: keep-all; }
+.topic-body h3 { margin-top: var(--sp-md); font-size: 1rem; }
+.topic-body .pick { color: var(--ink-soft); }
+
+/* 펼친 본문은 오래 읽으니 대비를 올린다 */
+.reading-more { color: var(--ink); }
+.reading-more p { color: rgba(251, 246, 248, 0.86); line-height: 1.7; }
+.reading-more summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 4px;
+  padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-soft); list-style: none;
+}
+.reading-more summary::-webkit-details-marker { display: none; }
+.reading-more summary::after { content: "+"; font-weight: 400; font-size: 1.125rem; line-height: 1; }
+.reading-more[open] summary::after { content: "−"; }
+
+/* 해볼 일: 행동이 제목, 색·방향·장소는 그 아래 */
+.do-list strong { display: block; font-size: 1.0625rem; }
+
+.export-actions { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; }
+
+@media (max-width: 560px) {
+  .year .sec-head h2 { font-size: 1.375rem; }
+  .year-lead { font-size: 1.0625rem; }
+  .strip { gap: 2px; }
+  .strip-cell { min-height: 44px; font-size: 0.75rem; border-radius: 4px; letter-spacing: -0.02em; }
+  .topic summary { grid-template-columns: 1fr auto 20px; }
+  .topic-name { grid-column: 1; }
+  .topic summary .grade { grid-column: 2; grid-row: 1; }
+  .topic summary::after { grid-column: 3; grid-row: 1; }
+  .topic-line { grid-column: 1 / -1; color: var(--ink-soft); font-size: 0.9375rem; }
+  .export-actions { grid-template-columns: repeat(3, 1fr); }
+  .export-actions .btn { padding-inline: 4px; }
+  /* 결과 화면은 글이 길어 장식이 본문 위에 겹치지 않게 뺀다 */
+  body:has(#result) .motif-layer { display: none; }
+}
+@media print {
+  .strip-cell, .strip-cell.is-good { background: #fff; color: #000; border: 1px solid #888; }
+  .strip-cell.is-care { border: 2px solid #000; }
+  .topic { break-inside: avoid; }
+  .topic .topic-body { display: block; }
+}
+
+.do-list + h3, .reading > h3 { margin-top: var(--sp-lg); }
+/* 명식 자세히: 분야 줄과 같은 모양의 펼치기 */
+.chart-details summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; list-style: none; font-size: 1.0625rem; }
+.chart-details summary::-webkit-details-marker { display: none; }
+.chart-details summary::after {
+  content: ""; width: 8px; height: 8px; margin-right: 6px;
+  border-right: 1.5px solid var(--ink-soft); border-bottom: 1.5px solid var(--ink-soft); transform: rotate(45deg) translateY(-3px); transition: transform 160ms ease;
+}
+.chart-details[open] summary::after { transform: rotate(-135deg) translateX(-2px); }
+@media (prefers-reduced-motion: reduce) { .topic summary::after, .chart-details summary::after { transition: none; } }
+.topics-note { margin-top: var(--sp-md); font-size: 0.875rem; color: var(--ink-soft); }
+
+/* 결과 문단 카드: 옻칠 판 위에 빛이 비스듬히 스치는 정도의 옅은 그라데이션.
+   그림자·발광·두꺼운 테두리 없이, 왼쪽 위에서 오른쪽 아래로 희미해진다 */
+.result > .card { margin-top: 12px; }
+.card {
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(248, 227, 236, 0.085) 0%, rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.012) 100%);
+}
+/* 2027년 요약 카드만 한 단계 밝게: 첫눈에 들어오는 곳 */
+.card-year {
+  border-color: rgba(248, 227, 236, 0.2);
+  background: linear-gradient(160deg, rgba(248, 227, 236, 0.16) 0%, rgba(220, 211, 242, 0.06) 40%, rgba(255, 255, 255, 0.015) 100%);
+}
+.result > .plate + .card, .result > .notes + .card { margin-top: var(--sp-lg); }
+.card .topics { margin-top: var(--sp-md); }
+.card .topic:last-child { border-bottom: 0; }
+.card .topic:last-child .topic-body { padding-bottom: 4px; }
+
+.chart-details.card { padding-block: 8px; }
+.chart-details.card[open] { padding-bottom: 24px; }
+.export.card h2 { font-size: 1.125rem; }
+@media (max-width: 560px) {
+  .card { padding: 20px 16px; border-radius: 14px; }
+  .chart-details.card { padding-block: 4px; }
+  .strip-cell.is-on { outline-offset: 1px; }
+}
+@media print {
+  .card, .card-year { background: none; border: 1px solid #bbb; break-inside: avoid; }
+  h2, h3 { color: #000; }
+}
+.status:empty { display: none; }
+.card .do-list { margin-top: 12px; }
+.result p { word-break: keep-all; overflow-wrap: anywhere; }
