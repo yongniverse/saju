@@ -7,6 +7,8 @@ import { JIJANGGAN, sipsin, sipsinOfBranch, unsung, elementCount, sipsinCount, Y
 const form = document.getElementById('saju-form');
 const errorEl = document.getElementById('error');
 const resultEl = document.getElementById('result');
+const loading = document.getElementById('loading');
+loading?.addEventListener('cancel', (event) => event.preventDefault());
 const savedNote = document.getElementById('saved-note');
 const STORAGE_KEY = 'saju.savedInput';
 const MOTIF_FILES = ['crane.webp', 'turtle.webp', 'pine.webp', 'peony.webp', 'clouds.webp', 'pouch.webp'];
@@ -16,17 +18,18 @@ function scatterMotifs() {
   if (!layer) return;
 
   const base = layer.dataset.motifBase;
-  const count = Math.max(6, Math.min(16, Math.round(innerWidth * innerHeight / 90000)));
-  for (let i = 0; i < count; i++) {
+  const remaining = [...MOTIF_FILES];
+  while (remaining.length) {
+    const [file] = remaining.splice(Math.floor(Math.random() * remaining.length), 1);
     const motif = document.createElement('img');
-    motif.src = `${base}${MOTIF_FILES[Math.floor(Math.random() * MOTIF_FILES.length)]}`;
+    motif.src = `${base}${file}`;
     motif.alt = '';
     motif.decoding = 'async';
-    motif.style.setProperty('--motif-x', `${8 + Math.random() * 84}%`);
-    motif.style.setProperty('--motif-y', `${4 + Math.random() * 92}%`);
-    motif.style.setProperty('--motif-size', `${72 + Math.random() * 118}px`);
-    motif.style.setProperty('--motif-opacity', `${0.1 + Math.random() * 0.08}`);
-    motif.style.setProperty('--motif-rotation', `${Math.random() * 70 - 35}deg`);
+    motif.style.setProperty('--motif-x', `${Math.random() * 6 - 3}vw`);
+    motif.style.setProperty('--motif-y', `${Math.random() * 6 - 3}dvh`);
+    motif.style.setProperty('--motif-scale', 0.75 + Math.random() * 0.25);
+    motif.style.setProperty('--motif-opacity', 0.09 + Math.random() * 0.05);
+    motif.style.setProperty('--motif-rotation', `${Math.random() * 30 - 15}deg`);
     layer.append(motif);
   }
 }
@@ -55,8 +58,8 @@ function kst(ms) {
 }
 
 // ---------- 입력 ----------
-const dateEl = form.elements.date;
-const timeEl = form.elements.time;
+const dateEl = form?.elements.date;
+const timeEl = form?.elements.time;
 const dateMsg = document.getElementById('date-msg');
 const timeMsg = document.getElementById('time-msg');
 const SIJIN_NAMES = ['자시', '축시', '인시', '묘시', '진시', '사시', '오시', '미시', '신시', '유시', '술시', '해시'];
@@ -80,8 +83,6 @@ function bindMask(el, fmt) {
     setMsg(el, el === dateEl ? dateMsg : timeMsg, '');
   });
 }
-bindMask(dateEl, formatDate);
-bindMask(timeEl, formatTime);
 
 function setMsg(el, msgEl, text) {
   msgEl.textContent = text;
@@ -100,14 +101,13 @@ function parseTime(v) {
   return h <= 23 && mi <= 59 ? { hour: h, minute: mi } : null;
 }
 
-function readForm() {
-  const f = new FormData(form);
+function readInput(f) {
   const cal = f.get('calendar');
   const mode = f.get('timeMode');
-  const date = parseDate(dateEl.value) || {};
-  const time = mode === 'exact' ? parseTime(timeEl.value) : null;
+  const date = parseDate(f.get('date'));
+  const time = mode === 'exact' ? parseTime(f.get('time')) : null;
+  if (!date || (mode === 'exact' && !time)) throw new Error('생년월일과 태어난 시를 다시 확인해 주세요.');
   const lon = f.get('longitude');
-  const lonSelect = form.elements.longitude;
   return {
     calendar: cal === 'solar' ? 'solar' : 'lunar',
     isLeapMonth: cal === 'lunar-leap',
@@ -118,7 +118,7 @@ function readForm() {
     sijin: mode === 'sijin' ? Number(f.get('sijin')) : null,
     gender: f.get('gender'),
     longitude: lon === 'none' ? null : Number(lon),
-    city: lonSelect.options[lonSelect.selectedIndex].text,
+    city: f.get('city'),
     ziRule: f.get('ziRule'),
   };
 }
@@ -140,8 +140,8 @@ function validate() {
 }
 
 function formToParams() {
-  const params = new URLSearchParams();
-  for (const [k, v] of new FormData(form)) params.set(k, v);
+  const params = new URLSearchParams(new FormData(form));
+  params.set('city', form.elements.longitude.selectedOptions[0].text);
   return params;
 }
 
@@ -285,37 +285,37 @@ function render(input, r) {
   resultEl.innerHTML = `
     <article class="result">
       <header class="result-head">
-        <h2>명식</h2>
+        <h1>명식</h1>
         <p>${dateLine}, ${timeText}, ${g}</p>
       </header>
       <div class="notes">${notes}</div>
       ${board}
       <p class="daymaster">일간은 <strong>${STEMS[dm]}${ELEMENTS[stemElement(dm)]}(${STEMS_HANJA[dm]}${ELEMENTS_HANJA[stemElement(dm)]})</strong>, ${YINYANG(dm)}의 ${ieyo(ELEMENTS[stemElement(dm)])}. 아래 십성과 12운성은 모두 일간을 기준으로 셉니다.</p>
 
-      <section aria-labelledby="h-wonguk"><h3 id="h-wonguk">원국</h3>${table}</section>
+      <section aria-labelledby="h-wonguk"><h2 id="h-wonguk">원국</h2>${table}</section>
 
       <section aria-labelledby="h-el">
-        <h3 id="h-el">오행</h3>
+        <h2 id="h-el">오행</h2>
         <p class="section-lede">천간과 지지 ${total}글자를 오행별로 셌어요.${missing.length ? ` ${missing.join(', ')} 기운은 한 글자도 없어요.` : ''}</p>
         ${elements}
       </section>
 
       <section aria-labelledby="h-sip">
-        <h3 id="h-sip">십성</h3>
+        <h2 id="h-sip">십성</h2>
         <p class="section-lede">일간을 뺀 천간과 지지 정기로 셌어요.</p>
         ${tenGods}
       </section>
 
       <section aria-labelledby="h-daeun">
-        <h3 id="h-daeun">대운</h3>
+        <h2 id="h-daeun">대운</h2>
         <p class="section-lede">${daeunLede}</p>
         <div class="daeun-scroll"><ol class="daeun">${daeunItems}</ol></div>
       </section>
 
-      <section aria-labelledby="h-seun"><h3 id="h-seun">${sy.year}년 세운</h3>${seun}</section>
+      <section aria-labelledby="h-seun"><h2 id="h-seun">${sy.year}년 세운</h2>${seun}</section>
 
       <section class="export" aria-labelledby="h-export">
-        <h3 id="h-export">보관과 공유</h3>
+        <h2 id="h-export">보관과 공유</h2>
         <div class="export-actions">
           <button type="button" class="btn" data-action="share">링크 만들기</button>
           <button type="button" class="btn" data-action="copy-text">결과를 글로 복사</button>
@@ -345,26 +345,35 @@ function plainText(input, r, dateLine, timeText, g, counts, sy) {
     `오행: ${ELEMENTS.map((e, i) => `${e} ${counts[i]}`).join(', ')}`,
     `대운(${r.daeun.forward ? '순행' : '역행'}): ${r.daeun.list.map((d) => `${d.age}세 ${ganjiKo(d)}`).join(', ')}`,
     `${sy.year}년 세운: ${ganjiKo(sy)}`,
-    location.origin + location.pathname,
+    new URL('./', location.href).href,
   ].join('\n');
 }
 
-function calculate() {
+async function calculate({ showLoading = false } = {}) {
+  if (loading.open) return;
   errorEl.hidden = true;
-  if (!validate()) { resultEl.innerHTML = ''; return; }
-  const input = readForm();
+  if (!validate()) return;
   try {
-    render(input, calculateSaju(input));
-    resultEl.querySelector('.result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    const params = formToParams();
+    calculateSaju(readInput(params));
+    const url = new URL('result.html', location.href);
+    url.hash = params.toString();
+    if (showLoading) {
+      loading.showModal();
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      loading.close();
+      location.assign(url);
+    } else {
+      location.replace(url);
+    }
   } catch (e) {
     // 날짜 자체가 문제면 생년월일 칸 아래에, 그 밖은 폼 아래에
-    if (/날짜|음력|윤|출생만/.test(e.message)) { resultEl.innerHTML = ''; setMsg(dateEl, dateMsg, e.message); dateEl.focus(); }
+    if (/날짜|음력|윤|출생만/.test(e.message)) { setMsg(dateEl, dateMsg, e.message); dateEl.focus(); }
     else showError(e.message);
   }
 }
 
 function showError(message) {
-  resultEl.innerHTML = '';
   errorEl.textContent = message;
   errorEl.hidden = false;
 }
@@ -384,12 +393,12 @@ async function copy(text, done) {
   }
 }
 
-resultEl.addEventListener('click', (e) => {
+function handleResultAction(e, params) {
   const action = e.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
   if (action === 'share') {
     const box = document.getElementById('share');
-    const url = `${location.origin}${location.pathname}#${formToParams()}`;
+    const url = `${new URL('./', location.href)}#${params}`;
     document.getElementById('share-url').value = url;
     box.hidden = false;
     setStatus('');
@@ -401,41 +410,65 @@ resultEl.addEventListener('click', (e) => {
     window.print();
   } else if (action === 'save') {
     try {
-      localStorage.setItem(STORAGE_KEY, formToParams().toString());
-      setStatus('이 기기에 입력을 저장했어요. 다음에 열면 자동으로 채워져요. 공용 기기라면 위쪽 "저장 지우기"로 지워 주세요.');
-      savedNote.hidden = false;
+      localStorage.setItem(STORAGE_KEY, params.toString());
+      setStatus('이 기기에 입력을 저장했어요. 공용 기기라면 조회 화면에서 "저장 지우기"로 지워 주세요.');
     } catch {
       setStatus('이 브라우저에서는 저장할 수 없어요.');
     }
   }
-});
+}
 
-savedNote.addEventListener('click', (e) => {
-  if (e.target.closest('[data-action="forget"]')) {
-    try { localStorage.removeItem(STORAGE_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
-    savedNote.hidden = true;
-    setStatus('저장한 입력을 지웠어요.');
+function initResult() {
+  const query = location.hash.slice(1) || history.state?.query;
+  if (!query) {
+    showError('조회할 정보가 없어요. 생년월일을 입력해 주세요.');
+    return;
   }
-});
+  history.replaceState({ query }, '', location.pathname);
+  const params = new URLSearchParams(query);
+  try {
+    const input = readInput(params);
+    render(input, calculateSaju(input));
+    document.querySelector('.retry').hash = `edit&${params}`;
+    resultEl.addEventListener('click', (e) => handleResultAction(e, params));
+  } catch (e) {
+    showError(e.message);
+  }
+}
 
-form.addEventListener('change', syncForm);
-dateEl.addEventListener('blur', () => { if (dateEl.value && !parseDate(dateEl.value)) setMsg(dateEl, dateMsg, '연도 4자리, 월 2자리, 일 2자리로 넣어 주세요. 예: 1990.05.15'); });
-form.addEventListener('submit', (e) => {
-  e.preventDefault();
-  calculate();
-});
+function initForm() {
+  bindMask(dateEl, formatDate);
+  bindMask(timeEl, formatTime);
+  form.addEventListener('change', syncForm);
+  dateEl.addEventListener('blur', () => { if (dateEl.value && !parseDate(dateEl.value)) setMsg(dateEl, dateMsg, '연도 4자리, 월 2자리, 일 2자리로 넣어 주세요. 예: 1990.05.15'); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    calculate({ showLoading: true });
+  });
+  savedNote.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-action="forget"]')) return;
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      savedNote.hidden = true;
+    } catch {
+      showError('이 브라우저에서는 저장한 입력을 지울 수 없어요.');
+    }
+  });
 
-// 첫 화면: 공유 링크가 있으면 그 값으로 계산, 없으면 저장한 입력만 채움
-if (location.hash.length > 1) {
-  paramsToForm(new URLSearchParams(location.hash.slice(1)));
-  history.replaceState(null, '', location.pathname);
-  calculate();
-} else {
   let saved = null;
   try { saved = localStorage.getItem(STORAGE_KEY); } catch { /* 저장소를 쓸 수 없는 환경 */ }
-  if (saved) {
+  if (location.hash.length > 1) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, '', location.pathname);
+    paramsToForm(params);
+    if (!params.has('edit')) calculate();
+    else savedNote.hidden = saved !== formToParams().toString();
+  } else if (saved) {
     paramsToForm(new URLSearchParams(saved));
     savedNote.hidden = false;
   }
+  syncForm();
 }
-syncForm();
+
+if (form) initForm();
+else initResult();

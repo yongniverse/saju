@@ -19,7 +19,9 @@
 
 ## 구조
 ```
-index.html              입력 폼 (Jekyll 템플릿)
+index.html              입력 페이지
+result.html             조회 결과와 다시 조회하기
+_layouts/default.html   두 페이지의 공통 Jekyll 레이아웃
 DESIGN.md               디자인 시스템
 assets/css/style.css    화면 스타일
 assets/images/motifs/   자개풍 길상 문양 배경 그림
