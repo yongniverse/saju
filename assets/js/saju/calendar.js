@@ -101,3 +101,9 @@ export function seoulWallTimeToUtc(y, m, d, h, mi) {
   t = naive - off2;
   return { utcMs: t, offsetMinutes: off2 / 60000 };
 }
+
+// 음력 연도의 윤달(없으면 0, 지원 범위 밖이면 null)
+export function leapMonthOf(y) {
+  const row = LUNAR[y - LUNAR_START_YEAR];
+  return row ? row[1] : null;
+}
