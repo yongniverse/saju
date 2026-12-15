@@ -3,6 +3,8 @@
 import { calculateSaju, yearPillarAt, ipchunOf } from './saju/pillars.js';
 import { STEMS, STEMS_HANJA, BRANCHES, BRANCHES_HANJA, ELEMENTS, ELEMENTS_HANJA, stemElement, branchElement } from './saju/ganji.js';
 import { JIJANGGAN, sipsin, sipsinOfBranch, unsung, elementCount, sipsinCount, YINYANG } from './saju/analysis.js';
+import { composeReading } from './saju/compose.js';
+import { GRADE_LABEL, HEALTH_GRADE_LABEL, EL_NAME } from './saju/texts.js';
 
 const form = document.getElementById('saju-form');
 const errorEl = document.getElementById('error');
@@ -198,6 +200,104 @@ function buildNotes(input, r) {
   return notes;
 }
 
+// ---------- 풀이 ----------
+const gradeChip = (grade, label = GRADE_LABEL[grade]) => `<span class="grade grade-${grade === '기회' ? 'good' : grade === '조심' ? 'care' : 'even'}">${label}</span>`;
+const paras = (lines) => lines.map((l) => `<p>${esc(l)}</p>`).join('');
+const why = (items) => `<details class="why"><summary>이렇게 계산했어요</summary><ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></details>`;
+const monthLine = (label, months) => (months.length ? `<p class="pick"><span>${label}</span>${esc(months.join(', '))}</p>` : '');
+
+function renderReading(R) {
+  const y = R.year;
+  const monthRows = y.months.map((m) => `
+    <li class="month">
+      <span class="m-when"><strong>${esc(m.label)}</strong><small>${esc(m.range)}</small></span>
+      <span class="m-name">${esc(m.name)}</span>
+      ${gradeChip(m.eval.grade)}
+      <span class="m-kw">${esc(m.keywords.join(', '))}</span>
+    </li>`).join('');
+  const topicBlock = (title, grade, yearLines, months, pickLabel, label) => `
+    <div class="year-block">
+      <div class="sec-head"><h3>${title}</h3>${gradeChip(grade, label)}</div>
+      ${paras(yearLines)}
+      ${monthLine(pickLabel, months)}
+    </div>`;
+  return `
+    <section class="reading" aria-labelledby="h-me">
+      <h2 id="h-me">타고난 성향</h2>
+      <p class="lead">${esc(R.personality.lead)}</p>
+      ${paras(R.personality.lines)}
+      ${why(R.personality.basis)}
+    </section>
+
+    <section class="reading" aria-labelledby="h-year">
+      <div class="sec-head"><h2 id="h-year">${esc(y.title)} 흐름</h2>${gradeChip(y.grade)}</div>
+      ${paras(y.lines)}
+      <ol class="months">${monthRows}</ol>
+      <p class="section-lede">사주에서 한 해는 1월 1일이 아니라 입춘(${esc(y.months[0].range.split('~')[0])})부터 시작하고, 달도 절기에 맞춰 바뀌어요.</p>
+      ${why(y.basis)}
+    </section>
+
+    <section class="reading" aria-labelledby="h-money">
+      <h2 id="h-money">재물</h2>
+      ${paras(R.wealth.lines)}
+      ${topicBlock('2027년 재물운', R.wealth.grade, R.wealth.yearLines, R.wealth.months, '돈 흐름이 좋은 달')}
+      ${why(R.wealth.basis)}
+    </section>
+
+    <section class="reading" aria-labelledby="h-job">
+      <h2 id="h-job">직업과 이직</h2>
+      <p class="lead">${esc(R.career.type.title)}</p>
+      ${paras(R.career.lines)}
+      ${topicBlock('2027년 직업운', R.career.grade, R.career.yearLines, R.career.months, '일이 잘 풀리는 달')}
+      <div class="verdict">
+        <h3>2027년에 이직해도 될까요?</h3>
+        <p class="lead">${esc(R.career.move.title)}</p>
+        <p>${esc(R.career.move.text)}</p>
+      </div>
+      ${why(R.career.basis)}
+    </section>
+
+    <section class="reading" aria-labelledby="h-love">
+      <h2 id="h-love">연애와 결혼</h2>
+      ${paras(R.love.lines)}
+      ${topicBlock('2027년 연애운', R.love.grade, R.love.yearLines, R.love.months, '인연이 가까워지는 달')}
+      ${why(R.love.basis)}
+    </section>
+
+    <section class="reading" aria-labelledby="h-health">
+      <h2 id="h-health">건강 관리</h2>
+      ${paras(R.health.lines)}
+      ${topicBlock('2027년 건강', R.health.grade, R.health.yearLines, [], '', HEALTH_GRADE_LABEL[R.health.grade])}
+      <p class="section-lede">${esc(R.health.note)}</p>
+      ${why(R.health.basis)}
+    </section>
+
+    <section class="reading" aria-labelledby="h-do">
+      <h2 id="h-do">해볼 일과 피할 일</h2>
+      <h3>기운을 채우는 일</h3>
+      <ul class="do-list">
+        ${R.advice.doList.map((d) => `
+          <li>
+            <strong>${EL_NAME[d.el]} 기운</strong>
+            <dl>
+              <div><dt>색</dt><dd>${esc(d.color)}</dd></div>
+              <div><dt>방향</dt><dd>${esc(d.direction)}</dd></div>
+              <div><dt>장소</dt><dd>${esc(d.place)}</dd></div>
+              <div><dt>할 일</dt><dd>${esc(d.act)}</dd></div>
+            </dl>
+          </li>`).join('')}
+      </ul>
+      ${R.advice.reduce.length ? `<h3>줄일 일</h3>${paras(R.advice.reduce)}` : ''}
+      ${R.advice.calmMonths.length ? `<p class="pick"><span>쉬어 갈 달</span>${esc(R.advice.calmMonths.join(', '))}</p>` : ''}
+      ${why(R.advice.basis)}
+    </section>
+
+    <section class="reading basis" aria-labelledby="h-basis">
+      <h2 id="h-basis">풀이의 기준</h2>
+      ${paras(R.basis.lines)}
+    </section>`;
+}
+
 // ---------- 결과 ----------
 function render(input, r) {
   const { pillars, daeun } = r;
@@ -274,12 +374,8 @@ function render(input, r) {
       : `${daeun.forward ? '순행' : '역행'}, 대운수 ${r.unknownTime.daeunSuRange.join('~')}(시각 모름). 아래 나이는 정오 출생 기준이에요.`;
 
   const sy = yearPillarAt(ipchunOf(TARGET_YEAR) + 3600e3);
-  const ip = new Date(ipchunOf(TARGET_YEAR) + 9 * 3600e3);
-  const seun = `
-    <p class="seun"><span class="hanja">${STEMS_HANJA[sy.stem]}${BRANCHES_HANJA[sy.branch]}</span>${sy.year}년은 ${ieyo(ganjiKo(sy) + '년')}. 일간 기준으로 천간은 ${sipsin(dayStem, sy.stem)}, 지지는 ${ieyo(sipsinOfBranch(dayStem, sy.branch))}.</p>
-    <p class="section-lede">사주에서 ${sy.year}년은 양력 1월 1일이 아니라 입춘(${ip.getUTCMonth() + 1}월 ${ip.getUTCDate()}일 ${pad(ip.getUTCHours())}:${pad(ip.getUTCMinutes())})부터 시작해요.</p>`;
-
   const notes = buildNotes(input, r).map((n) => `<p>※ ${esc(n)}</p>`).join('');
+  const R = composeReading(r, input, TARGET_YEAR);
   const dm = pillars.day.stem;
 
   resultEl.innerHTML = `
@@ -292,27 +388,30 @@ function render(input, r) {
       ${board}
       <p class="daymaster">일간은 <strong>${STEMS[dm]}${ELEMENTS[stemElement(dm)]}(${STEMS_HANJA[dm]}${ELEMENTS_HANJA[stemElement(dm)]})</strong>, ${YINYANG(dm)}의 ${ieyo(ELEMENTS[stemElement(dm)])}. 아래 십성과 12운성은 모두 일간을 기준으로 셉니다.</p>
 
-      <section aria-labelledby="h-wonguk"><h2 id="h-wonguk">원국</h2>${table}</section>
+      ${renderReading(R)}
+
+      <h2 class="part-title" id="h-detail">명식 자세히</h2>
+
+      <section aria-labelledby="h-wonguk"><h3 id="h-wonguk">원국</h3>${table}</section>
 
       <section aria-labelledby="h-el">
-        <h2 id="h-el">오행</h2>
+        <h3 id="h-el">오행</h3>
         <p class="section-lede">천간과 지지 ${total}글자를 오행별로 셌어요.${missing.length ? ` ${missing.join(', ')} 기운은 한 글자도 없어요.` : ''}</p>
         ${elements}
       </section>
 
       <section aria-labelledby="h-sip">
-        <h2 id="h-sip">십성</h2>
+        <h3 id="h-sip">십성</h3>
         <p class="section-lede">일간을 뺀 천간과 지지 정기로 셌어요.</p>
         ${tenGods}
       </section>
 
       <section aria-labelledby="h-daeun">
-        <h2 id="h-daeun">대운</h2>
+        <h3 id="h-daeun">대운</h3>
         <p class="section-lede">${daeunLede}</p>
         <div class="daeun-scroll"><ol class="daeun">${daeunItems}</ol></div>
       </section>
 
-      <section aria-labelledby="h-seun"><h2 id="h-seun">${sy.year}년 세운</h2>${seun}</section>
 
       <section class="export" aria-labelledby="h-export">
         <h2 id="h-export">보관과 공유</h2>
@@ -333,10 +432,10 @@ function render(input, r) {
       </section>
     </article>`;
 
-  resultEl.dataset.text = plainText(input, r, dateLine, timeText, g, counts, sy);
+  resultEl.dataset.text = plainText(input, r, dateLine, timeText, g, counts, sy, R);
 }
 
-function plainText(input, r, dateLine, timeText, g, counts, sy) {
+function plainText(input, r, dateLine, timeText, g, counts, sy, R) {
   const p = r.pillars;
   const line = (n, x) => `${n} ${x ? `${ganjiHanja(x)}(${ganjiKo(x)})` : '모름'}`;
   return [
@@ -344,7 +443,10 @@ function plainText(input, r, dateLine, timeText, g, counts, sy) {
     [line('시주', p.hour), line('일주', p.day), line('월주', p.month), line('연주', p.year)].join(' / '),
     `오행: ${ELEMENTS.map((e, i) => `${e} ${counts[i]}`).join(', ')}`,
     `대운(${r.daeun.forward ? '순행' : '역행'}): ${r.daeun.list.map((d) => `${d.age}세 ${ganjiKo(d)}`).join(', ')}`,
-    `${sy.year}년 세운: ${ganjiKo(sy)}`,
+    `${R.year.title} 흐름: ${R.year.grade}`,
+    `재물 ${R.wealth.grade}, 직업 ${R.career.grade}, 연애 ${R.love.grade}, 건강 ${HEALTH_GRADE_LABEL[R.health.grade]}`,
+    `이직: ${R.career.move.title}`,
+    `달별: ${R.year.months.map((m) => `${m.label} ${m.eval.grade}`).join(', ')}`,
     new URL('./', location.href).href,
   ].join('\n');
 }

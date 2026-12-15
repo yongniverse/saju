@@ -98,3 +98,62 @@ test('시진 선택: 오시를 고르면 시주 지지는 오', async () => {
   const z = calculateSaju({ ...base, year: 2000, month: 1, day: 1, hour: null, sijin: 0 });
   assert.equal(names(z), '기묘 병자 무오 임자');
 });
+
+// ---------- 해석 엔진 ----------
+import { analyzeChart, branchRelations, stemRelation, sinsalOf, evaluatePeriod, monthsOfYear } from '../assets/js/saju/reading.js';
+import { composeReading } from '../assets/js/saju/compose.js';
+
+test('지지 관계표: 합·충·형·파·해', () => {
+  assert.deepEqual(branchRelations(0, 1), ['육합']);           // 자축
+  assert.deepEqual(branchRelations(0, 6), ['충']);             // 자오
+  assert.ok(branchRelations(2, 5).includes('형'));             // 인사
+  assert.ok(branchRelations(2, 5).includes('해'));             // 인사 해
+  assert.deepEqual(branchRelations(0, 3), ['형']);             // 자묘 상형
+  assert.deepEqual(branchRelations(4, 4), ['형']);             // 진진 자형
+  assert.ok(branchRelations(8, 0).includes('반합'));           // 신자 반합
+  assert.deepEqual(branchRelations(8, 4), []);                 // 신진은 왕지 없는 반합이라 제외
+  assert.equal(stemRelation(0, 5), '합');                      // 갑기합
+  assert.equal(stemRelation(0, 6), '충');                      // 갑경충
+});
+
+test('신살: 도화·역마·화개·천을귀인·문창·양인', () => {
+  const natal = { yearBranch: 0, dayBranch: 0, dayStem: 0 }; // 자년 자일, 갑일간
+  assert.ok(sinsalOf(9, natal).includes('도화'));   // 신자진 → 유
+  assert.ok(sinsalOf(2, natal).includes('역마'));   // 신자진 → 인
+  assert.ok(sinsalOf(4, natal).includes('화개'));   // 신자진 → 진
+  assert.ok(sinsalOf(1, natal).includes('천을귀인')); // 갑 → 축미
+  assert.ok(sinsalOf(5, natal).includes('문창'));   // 갑 → 사
+  assert.ok(sinsalOf(3, natal).includes('양인'));   // 갑 → 묘
+});
+
+test('2027년 열두 달: 임인월(입춘)부터 계축월까지, 날짜가 이어짐', () => {
+  const ms = monthsOfYear(2027);
+  assert.equal(ms.length, 12);
+  assert.deepEqual([ms[0].stem, ms[0].branch], [8, 2]);   // 임인
+  assert.deepEqual([ms[11].stem, ms[11].branch], [9, 1]); // 계축
+  for (let i = 1; i < 12; i++) assert.equal(ms[i].startMs, ms[i - 1].endMs);
+  const ip = new Date(ms[0].startMs + 9 * 3600e3);
+  assert.deepEqual([ip.getUTCMonth() + 1, ip.getUTCDate()], [2, 4]);
+});
+
+test('신강·신약과 용신: 같은 입력이면 항상 같은 결과', () => {
+  const input = { ...base, year: 1990, month: 5, day: 15, hour: 14, minute: 30 };
+  const c1 = analyzeChart(calculateSaju(input).pillars, 'M');
+  const c2 = analyzeChart(calculateSaju(input).pillars, 'M');
+  assert.deepEqual([c1.strength.pct, c1.yong.el, c1.favor], [c2.strength.pct, c2.yong.el, c2.favor]);
+  assert.equal(c1.strength.pct, 55);
+  assert.equal(c1.yong.group, '식상');
+  assert.equal(c1.yong.johu.season, '여름');
+});
+
+test('풀이 조립: 모든 섹션이 채워지고 등급은 세 가지 중 하나', () => {
+  const input = { ...base, year: 1995, month: 12, day: 3, hour: 7, minute: 10, gender: 'F' };
+  const R = composeReading(calculateSaju(input), input, 2027);
+  for (const k of ['wealth', 'career', 'love', 'health']) assert.ok(['기회', '보통', '조심'].includes(R[k].grade));
+  assert.ok(R.personality.lines.length >= 4);
+  assert.equal(R.year.months.length, 12);
+  assert.ok(R.career.move.title);
+  assert.ok(R.advice.doList.length >= 1);
+  const e = evaluatePeriod(3, 7, R.chart);
+  assert.ok(e.factors.length >= 2);
+});
