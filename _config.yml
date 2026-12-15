@@ -1,0 +1,15 @@
+# GitHub Pages가 이 설정으로 Jekyll 빌드를 자동 실행합니다.
+title: 사주 만세력
+description: 생년월일시로 사주 원국과 대운을 계산합니다. 입력값은 브라우저 밖으로 전송되지 않습니다.
+# 저장소 이름이 saju가 아니면 "/저장소이름"으로 바꿔 주세요.
+# 사용자 페이지 저장소(아이디.github.io)에 그대로 올린다면 "" 로 두세요.
+baseurl: "/saju"
+lang: ko
+
+exclude:
+  - tools/
+  - tests/
+  - package.json
+  - package-lock.json
+  - README.md
+  - node_modules/

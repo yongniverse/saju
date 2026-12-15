@@ -1,0 +1,37 @@
+# 사주 만세력
+
+서버·DB 없이 브라우저에서만 계산하는 사주 만세력입니다. GitHub Pages가 Jekyll로 자동 빌드합니다.
+
+## 배포
+1. 이 폴더를 `saju` 저장소로 올립니다. (다른 이름이면 `_config.yml`의 `baseurl` 수정)
+2. 저장소 Settings → Pages → Source: **Deploy from a branch**, Branch: `main` / `(root)`
+3. 1~2분 뒤 `https://아이디.github.io/saju/` 에서 열립니다.
+
+## 계산 기준
+- 연주: 입춘, 월주: 12절 절입 시각(분 단위). 월간은 오호둔, 시간은 오서둔
+- 일주: 율리우스 일수 기준 60갑자
+- 시각: 역사적 한국 시간대(1954~1961년 UTC+8:30)와 서머타임(1948~1960, 1987~1988)을 브라우저 시간대 DB로 반영한 뒤, 출생지 경도로 지방평균시 보정
+- 자시: 기본 정자시(23시에 날짜 변경), 옵션으로 야자시
+- 대운: 양남음녀 순행·음남양녀 역행, 절입까지 일수 ÷ 3 반올림
+
+## 구조
+```
+index.html              입력 폼 (Jekyll 템플릿)
+assets/js/main.js       화면 처리
+assets/js/saju/         계산 로직 (순수 함수)
+assets/js/data/         절입 시각·음력 데이터 (자동 생성)
+tools/                  데이터 생성 스크립트 (Python, 배포 제외)
+tests/                  테스트 (npm test, 배포 제외)
+```
+
+## 데이터 다시 만들기
+```
+pip install ephem korean-lunar-calendar
+python3 tools/gen_solarterms.py 1899 2101 > assets/js/data/solarterms.js
+python3 tools/gen_lunar.py 1900 2049 > assets/js/data/lunar.js
+```
+
+## 검증
+- 절입 시각: 한국천문연구원 공표값과 대조 (예: 2024 입춘 02-04 17:27)
+- 연·월·일주: 무작위 3,000개 날짜를 별도 라이브러리(lunar_python)와 대조해 전부 일치
+- 음력: 1900~2049년 5,565개 날짜를 원본 데이터와 대조해 전부 일치
