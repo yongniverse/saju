@@ -14,6 +14,8 @@ const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ganjiKo = (p) => `${STEMS[p.stem]}${BRANCHES[p.branch]}`;
 const ganjiHanja = (p) => `${STEMS_HANJA[p.stem]}${BRANCHES_HANJA[p.branch]}`;
+// 자개 조각처럼 글자마다 다른 빛이 걸리도록 그라데이션 위치를 어긋나게 둠
+const NACRE_POS = [6, 58, 34, 88, 72, 20, 48, 96];
 const SIPSIN_ORDER = ['비견', '겁재', '식신', '상관', '편재', '정재', '편관', '정관', '편인', '정인'];
 
 // 받침 유무에 따라 '이에요/예요'
@@ -184,10 +186,10 @@ function render(input, r) {
   const boardLabel = cols.map(([, n, p]) => `${n} ${p ? ganjiKo(p) : '모름'}`).join(', ');
   const board = `
     <div class="plate is-new" role="img" aria-label="명식: ${boardLabel}">
-      ${cols.map(([h, n, p, key]) => `
+      ${cols.map(([h, n, p, key], i) => `
         <div class="pillar${key === 'day' ? ' is-day' : ''}">
           <span class="pillar-name">${n}</span>
-          ${p ? `<span class="glyph">${STEMS_HANJA[p.stem]}</span><span class="glyph">${BRANCHES_HANJA[p.branch]}</span><span class="reading">${ganjiKo(p)}</span>`
+          ${p ? `<span class="glyph" style="--pos: ${NACRE_POS[i * 2]}%">${STEMS_HANJA[p.stem]}</span><span class="glyph" style="--pos: ${NACRE_POS[i * 2 + 1]}%">${BRANCHES_HANJA[p.branch]}</span><span class="reading">${ganjiKo(p)}</span>`
               : `<span class="glyph is-empty">-</span><span class="glyph is-empty">-</span><span class="reading">모름</span>`}
         </div>`).join('')}
     </div>`;

@@ -1,23 +1,28 @@
 ---
 version: alpha
-name: 흰 자개 (White Nacre)
-description: 흰 전복 껍데기 안쪽의 진주빛을 근거로 한 사주 만세력 디자인 시스템. 글자는 검정, 글꼴은 Pretendard 하나, 자개 광택은 명식판 한 곳에만 쓴다.
+name: 흑칠 자개 (Black Lacquer Nacre)
+description: 검은 옻칠 바탕에 자개를 박은 나전칠기를 근거로 한 사주 만세력 디자인 시스템. 바탕은 검정, 글씨는 흰색에 아주 옅은 분홍 그라데이션, 무지갯빛 자개는 명식판 한자에만 쓴다.
 colors:
-  primary: "#000000"
-  on-primary: "#FFFFFF"
-  neutral: "#F6F5F1"
-  surface: "#FFFFFF"
-  ink: "#000000"
-  ink-soft: "#555555"
-  line: "#00000024"
-  line-strong: "#00000066"
+  primary: "#FBF6F8"
+  on-primary: "#000000"
+  neutral: "#000000"
+  field: "#0D0C0D"
+  ink: "#FBF6F8"
+  ink-soft: "#FBF6F8AD"
+  ink-faint: "#FBF6F87A"
+  line: "#FFFFFF29"
+  line-strong: "#FFFFFF57"
+  sheen:
+    start: "#FFFFFF"
+    mid: "#FFF6F9"
+    end: "#F8E3EC"
   nacre:
-    base: "#FBFAF6"
-    blue: "#D6E4F0"
-    pink: "#F4E2EC"
-    green: "#E2F0E2"
-    cream: "#F6F0E0"
-  error: "#B3261E"
+    white: "#FFFFFF"
+    pink: "#F6DDE8"
+    lavender: "#DCD3F2"
+    blue: "#CFE3F3"
+    mint: "#DDF1E4"
+  error: "#FF9C94"
 typography:
   display-hanja:
     fontFamily: Pretendard JP Variable
@@ -81,39 +86,42 @@ components:
     rounded: "{rounded.sm}"
     height: 52px
   segmented:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.field}"
     selectedBackground: "{colors.primary}"
     selectedText: "{colors.on-primary}"
     rounded: "{rounded.sm}"
   text-field:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.field}"
     borderColor: "{colors.line-strong}"
     rounded: "{rounded.sm}"
     height: 52px
   myeongsik-plate:
-    backgroundColor: "{colors.nacre.base}"
+    backgroundColor: "{colors.neutral}"
     rounded: "{rounded.md}"
 ---
 
-# 흰 자개
+# 흑칠 자개
 
 ## Overview
 
 생년월일시로 명식(네 기둥 여덟 글자)을 세우고 대운을 보여주는 도구다. 화면이 하는 일은 두 가지다. **입력을 빠르고 틀리지 않게 받는 것**, 그리고 **계산한 여덟 글자를 근거와 함께 또렷하게 보여주는 것**.
 
-시각 근거는 흰 전복 껍데기 안쪽이다. 빛을 받는 각도에 따라 옅은 파랑, 분홍, 초록이 비껴 도는 흰 자개. 이 광택은 **명식판 한 곳에만** 쓴다. 나머지는 흰 바탕에 검정 글자로 둔다. 장식을 더하지 않고, 입력과 결과의 위계만으로 화면을 만든다.
+시각 근거는 나전칠기다. 검은 옻칠 바탕에 전복 껍데기를 박아, 빛을 받으면 흰색 위로 분홍·연보라·하늘·연두가 비껴 돈다. 화면 전체를 이 판으로 본다. 바탕은 검정, 글씨는 자개의 흰빛(아주 옅은 분홍 기운)이고, 무지갯빛이 가장 강하게 도는 곳은 **명식판 한자 한 곳**이다. 나머지에 문양이나 장식을 더하지 않는다.
 
 ## Colors
 
-- **바탕(neutral `#F6F5F1`)**: 아주 옅은 진주빛 회백색. 순백보다 눈이 덜 부시고, 흰 입력 칸과 명식판이 바탕 위에 구분된다.
-- **면(surface `#FFFFFF`)**: 입력 칸, 세그먼트 컨트롤의 바탕.
-- **검정(ink/primary `#000000`)**: 본문, 제목, 주요 버튼, 선택된 세그먼트. 이 화면의 유일한 강조색이다.
-- **옅은 글자(ink-soft `#555555`)**: 보조 설명과 안내. 바탕 대비 6.9:1.
-- **선(line `#00000024`, line-strong `#00000066`)**: 표의 칸 구분은 line, 입력 칸 테두리는 line-strong.
-- **자개(nacre)**: 명식판 전용. base 위에 blue·pink·green·cream을 낮은 불투명도로 비스듬히 겹친다.
-- **오류(error `#B3261E`)**: 입력 오류 문구에만 쓴다.
+- **바탕(neutral `#000000`)**: 옻칠의 검정. 회색을 섞지 않는다.
+- **입력면(field `#0D0C0D`)**: 입력 칸, 세그먼트, 대운 칸의 바탕. 검정과 겨우 구분되는 정도.
+- **글씨(ink `#FBF6F8`)**: 흰색에 아주 옅은 분홍을 섞은 자개의 흰빛. 본문 전체.
+- **보조 글씨(ink-soft, 68%)**와 **흐린 글씨(ink-faint, 48%, 대비 4.5:1 이상)**: 설명과 빈 값.
+- **선(line 16%, line-strong 34%)**: 흰색을 낮은 불투명도로.
+- **글씨 광택(sheen)**: 제목과 주요 버튼, 선택된 세그먼트에 흰색에서 옅은 분홍(`#F8E3EC`)으로 넘어가는 그라데이션. 분홍은 아주 약하게, 흰색으로 읽혀야 한다.
+- **자개(nacre)**: 흰·분홍·연보라·하늘·연두의 무지갯빛. 명식판 한자와 명식판 테두리 띠에만.
+- **오류(error `#FF9C94`)**: 입력 오류 문구에만. 검정 바탕 대비 9:1 이상.
 
-오행 막대도 검정으로 칠한다. 색으로 오행을 구분하지 않고 한자와 한글 이름을 함께 쓴다.
+선택 상태와 주요 버튼은 밝은 자개면(sheen)에 검정 글씨로 뒤집어 표시한다. 오행 막대도 sheen으로 칠하고 색으로 오행을 구분하지 않는다.
+
+인쇄할 때는 흰 종이에 검정 글씨로 바꾼다.
 
 ## Typography
 
@@ -133,31 +141,31 @@ components:
 
 ## Elevation & Depth
 
-그림자를 쓰지 않는다. 명식판만 자개 광택(겹친 선형 그라데이션 하나와 왼쪽 위 방사형 하이라이트 하나)으로 바탕에서 떠 보이게 한다.
+그림자를 쓰지 않는다. 명식판은 바탕과 같은 검정이고, 가는 자개 띠 테두리로만 구분한다.
 
 ## Shapes
 
 - 입력 칸, 세그먼트, 버튼: 8px.
-- 명식판: 12px. 껍데기 조각처럼 조금 더 둥글게.
+- 명식판: 12px.
 - 표: 모서리 없음. 바깥 테두리 없이 가로선만.
 
 ## Components
 
 널리 쓰이는 입력 컴포넌트를 쓴다.
 
-- **세그먼트 컨트롤**: 달력(양력 / 음력 / 음력 윤달), 성별(남자 / 여자), 태어난 시 방식(시각 입력 / 시진 선택 / 모름). 선택지가 2~3개이고 하나만 고르는 곳. 선택된 칸은 검정 채움.
+- **세그먼트 컨트롤**: 달력(양력 / 음력 / 음력 윤달), 성별(남자 / 여자), 태어난 시 방식(시각 입력 / 시진 선택 / 모름). 선택지가 2~3개이고 하나만 고르는 곳. 선택된 칸은 sheen 채움에 검정 글씨.
 - **생년월일 칸**: 한 칸에 숫자만 치면 `1990.05.15`로 자동 서식. `inputmode="numeric"`, `autocomplete="bday"`. 휴대폰에서 숫자 키패드가 뜨고, 브라우저 자동완성도 받는다. 날짜를 벗어나면 칸 아래에 바로 알려준다.
 - **시각 칸**: `14:30`처럼 자동 서식(24시간). 숫자 키패드.
 - **시진 선택**: 12시진을 시각 범위와 함께 고르는 목록(자시 23:30~01:29 …). 정확한 시각은 모르지만 대략의 시간대를 아는 사람용.
-- **주요 버튼**: 검정 채움, 높이 52px.
-- **명식판**: 흰 자개 바탕, 열마다 기둥 이름, 천간·지지 한자(검정 700), 한글 독음. 일간 열은 한글 독음 아래 검정 밑줄.
+- **주요 버튼**: sheen 채움에 검정 글씨, 높이 52px.
+- **명식판**: 검정 바탕, 가는 자개 띠 테두리. 열마다 기둥 이름, 천간·지지 한자(자개 그라데이션 700, 글자마다 다른 빛 구간), 한글 독음. 일간 열은 독음 아래 옅은 분홍 밑줄.
 - **표**: 가로선(line)만. 머리 행은 600.
-- **대운 줄**: 10칸 가로 목록. 현재 대운은 검정 2px 테두리와 "지금".
+- **대운 줄**: 10칸 가로 목록. 현재 대운은 옅은 분홍 2px 테두리와 "지금".
 - **주석(※)**: 계산 기준과 주의 사항. 14px, ink-soft.
 
 ## Motion & Micro-interaction
 
-- 결과가 처음 나타날 때 명식판의 자개 광택이 한 번 비껴 지나간다. 반복하지 않는다.
+- 결과가 처음 나타날 때 명식판 한자 위로 자개 빛이 한 번 비껴 지나간다. 반복하지 않는다.
 - 컨트롤 상태 변화만 120ms. `prefers-reduced-motion: reduce`이면 모두 끈다.
 
 ## Voice & Content Strategy
@@ -169,8 +177,8 @@ components:
 ## Do's and Don'ts
 
 Do
-- 자개 광택은 명식판에만.
-- 강조는 검정 하나로.
+- 무지갯빛 자개는 명식판에만.
+- 글씨의 분홍은 아주 약하게. 흰색으로 읽혀야 한다.
 - 계산 기준(경도 보정, 자시, 절입, 시진)을 결과 위에 밝힌다.
 
 Don't
