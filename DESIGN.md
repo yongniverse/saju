@@ -1,48 +1,40 @@
 ---
 version: alpha
-name: 나전 명식 (Najeon Myeongsik)
-description: 조선 책판의 한지와 계선, 나전칠기 함을 근거로 한 사주 만세력 디자인 시스템. 명식(네 기둥) 한 곳에만 나전을 쓰고 나머지는 먹과 한지로 조용하게 둔다.
+name: 흰 자개 (White Nacre)
+description: 흰 전복 껍데기 안쪽의 진주빛을 근거로 한 사주 만세력 디자인 시스템. 글자는 검정, 글꼴은 Pretendard 하나, 자개 광택은 명식판 한 곳에만 쓴다.
 colors:
-  primary: "#2B4560"
-  on-primary: "#F3F0E8"
-  neutral: "#E6E2D7"
-  paper-deep: "#DAD5C8"
-  ink: "#26221E"
-  ink-soft: "#5A534A"
-  lacquer: "#211915"
-  lacquer-sheen: "#33261F"
-  brass: "#9A7B44"
-  brass-text: "#C2AC82"
-  cinnabar: "#A33A2C"
+  primary: "#000000"
+  on-primary: "#FFFFFF"
+  neutral: "#F6F5F1"
+  surface: "#FFFFFF"
+  ink: "#000000"
+  ink-soft: "#555555"
+  line: "#00000024"
+  line-strong: "#00000066"
   nacre:
-    n1: "#EEF3EF"
-    n2: "#9FC3D6"
-    n3: "#E0BFDF"
-    n4: "#B5D8B3"
-    n5: "#F3E9D2"
-  element:
-    wood: "#3F6E5F"
-    fire: "#B4432F"
-    earth: "#A8822B"
-    metal: "#7F7A70"
-    water: "#2A2E3A"
+    base: "#FBFAF6"
+    blue: "#D6E4F0"
+    pink: "#F4E2EC"
+    green: "#E2F0E2"
+    cream: "#F6F0E0"
+  error: "#B3261E"
 typography:
   display-hanja:
-    fontFamily: Noto Serif KR
+    fontFamily: Pretendard JP Variable
     fontSize: 56px
     fontWeight: 700
     lineHeight: 1
     letterSpacing: 0em
   title:
-    fontFamily: Noto Serif KR
+    fontFamily: Pretendard Variable
     fontSize: 28px
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: 1.35
-    letterSpacing: 0em
+    letterSpacing: -0.02em
   heading:
-    fontFamily: Noto Serif KR
-    fontSize: 20px
-    fontWeight: 600
+    fontFamily: Pretendard Variable
+    fontSize: 18px
+    fontWeight: 700
     lineHeight: 1.4
     letterSpacing: 0em
   body:
@@ -51,11 +43,11 @@ typography:
     fontWeight: 400
     lineHeight: 1.6
     letterSpacing: 0em
-  body-strong:
+  label:
     fontFamily: Pretendard Variable
-    fontSize: 16px
+    fontSize: 15px
     fontWeight: 600
-    lineHeight: 1.6
+    lineHeight: 1.4
     letterSpacing: 0em
   small:
     fontFamily: Pretendard Variable
@@ -63,15 +55,10 @@ typography:
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: 0em
-  table-hanja:
-    fontFamily: Noto Serif KR
-    fontSize: 18px
-    fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: 0em
 rounded:
-  none: 0px
-  sm: 2px
+  sm: 8px
+  md: 12px
+  full: 999px
 spacing:
   xs: 4px
   sm: 8px
@@ -92,126 +79,103 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     rounded: "{rounded.sm}"
-    padding: 12px 24px
-  myeongsik-board:
-    backgroundColor: "{colors.lacquer}"
-    borderColor: "{colors.brass}"
-    rounded: "{rounded.none}"
-  ruled-table:
-    borderColor: "{colors.cinnabar}"
-    rounded: "{rounded.none}"
+    height: 52px
+  segmented:
+    backgroundColor: "{colors.surface}"
+    selectedBackground: "{colors.primary}"
+    selectedText: "{colors.on-primary}"
+    rounded: "{rounded.sm}"
+  text-field:
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.line-strong}"
+    rounded: "{rounded.sm}"
+    height: 52px
+  myeongsik-plate:
+    backgroundColor: "{colors.nacre.base}"
+    rounded: "{rounded.md}"
 ---
 
-# 나전 명식
+# 흰 자개
 
 ## Overview
 
-사주 만세력은 생년월일시로 명식(命式, 네 기둥 여덟 글자)을 세우는 도구다. 사용자는 자기 사주를 처음 보는 일반인과, 다른 만세력과 결과를 대조하는 사람이다. 화면의 할 일은 하나다. **입력한 날짜로 계산한 여덟 글자를 정확하게, 근거와 함께 보여준다.**
+생년월일시로 명식(네 기둥 여덟 글자)을 세우고 대운을 보여주는 도구다. 화면이 하는 일은 두 가지다. **입력을 빠르고 틀리지 않게 받는 것**, 그리고 **계산한 여덟 글자를 근거와 함께 또렷하게 보여주는 것**.
 
-시각 근거는 두 가지 실물이다.
-
-- **조선 책판(冊板)**: 한지 위에 먹으로 찍은 글자, 붉은 계선(界線)으로 나눈 칸, 판 둘레를 두 줄로 두른 광곽(匡郭, 사주쌍변). 입력 화면과 표는 이 질서를 따른다.
-- **나전칠기 함**: 검은 옻칠 바탕에 전복 껍데기를 박아 넣은 자개. 가는 자개 띠를 끊어 붙이는 끊음질, 모서리를 감싸는 황동 감잡이 장식.
-
-나전은 **명식판 한 곳에만** 쓴다. 이 화면에서 가장 중요한 정보가 여덟 글자이고, 자개는 귀한 물건에만 박았기 때문이다. 나머지는 한지와 먹으로 조용하게 둔다.
-
-분위기는 박물관 진열장이 아니라 잘 만든 문방구다. 고풍스러운 흉내(한지 질감 이미지, 붓글씨 폰트, 문양 남발)는 쓰지 않는다.
+시각 근거는 흰 전복 껍데기 안쪽이다. 빛을 받는 각도에 따라 옅은 파랑, 분홍, 초록이 비껴 도는 흰 자개. 이 광택은 **명식판 한 곳에만** 쓴다. 나머지는 흰 바탕에 검정 글자로 둔다. 장식을 더하지 않고, 입력과 결과의 위계만으로 화면을 만든다.
 
 ## Colors
 
-- **한지(neutral `#E6E2D7`)**: 페이지 바탕. 표백하지 않은 닥종이의 회색 기운이 도는 미색으로, 노란 크림색과 구분된다.
-- **먹(ink `#26221E`)**, **옅은 먹(ink-soft `#5A534A`)**: 본문과 보조 글자. 순검정 대신 먹의 갈색 기운을 쓴다.
-- **쪽빛(primary `#2B4560`)**: 사용자가 누르는 것에만 쓴다. 쪽 염료로 짙게 물들인 남색.
-- **주사(cinnabar `#A33A2C`)**: 책판의 붉은 계선, 현재 대운 표시처럼 구조를 나타낼 때만 쓴다. 장식용 강조색이 아니다.
-- **흑칠(lacquer `#211915`)**, **황동(brass `#9A7B44`)**: 명식판 전용.
-- **자개(nacre n1~n5)**: 명식판 한자에만 쓰는 진주빛 그라데이션. 파랑·분홍·초록이 비껴 도는 전복 껍데기 색이다. 실제 자개 조각처럼 글자마다 그라데이션의 다른 구간이 보이게 위치를 어긋나게 둔다.
-- **오방색(element)**: 오행을 나타낼 때만 쓴다. 목=청, 화=적, 토=황, 금=백, 수=흑의 전통 대응을 따르되, 한지 위에서 읽히도록 채도를 낮췄다. 색만으로 구분하지 않고 항상 한자와 한글을 함께 쓴다.
+- **바탕(neutral `#F6F5F1`)**: 아주 옅은 진주빛 회백색. 순백보다 눈이 덜 부시고, 흰 입력 칸과 명식판이 바탕 위에 구분된다.
+- **면(surface `#FFFFFF`)**: 입력 칸, 세그먼트 컨트롤의 바탕.
+- **검정(ink/primary `#000000`)**: 본문, 제목, 주요 버튼, 선택된 세그먼트. 이 화면의 유일한 강조색이다.
+- **옅은 글자(ink-soft `#555555`)**: 보조 설명과 안내. 바탕 대비 6.9:1.
+- **선(line `#00000024`, line-strong `#00000066`)**: 표의 칸 구분은 line, 입력 칸 테두리는 line-strong.
+- **자개(nacre)**: 명식판 전용. base 위에 blue·pink·green·cream을 낮은 불투명도로 비스듬히 겹친다.
+- **오류(error `#B3261E`)**: 입력 오류 문구에만 쓴다.
 
-대비: 먹/한지 13:1 이상, 옅은 먹/한지 6:1 이상, 쪽빛 버튼 글자 9:1 이상, 명식판 보조 글자(brass-text)/흑칠 7:1 이상.
+오행 막대도 검정으로 칠한다. 색으로 오행을 구분하지 않고 한자와 한글 이름을 함께 쓴다.
 
 ## Typography
 
-- **Noto Serif KR**: 한자와 제목. 조선 목판 해서체에서 내려온 명조 계열이라 한자와 한글이 한 호흡으로 읽힌다. 명식판 한자는 700, 제목은 600.
-- **Pretendard Variable**: 본문, 입력 칸, 표 안의 한글 설명. 읽기용 글자에 장식을 싣지 않는다.
-
-규칙 (oh-my-design `hangul` 규칙을 따른다):
-
-- 본문 16px, 행간 1.6. 자간은 모든 크기에서 0.
-- 제목·버튼·라벨은 `word-break: keep-all` + `overflow-wrap: anywhere`.
-- 한글에 기울임꼴을 쓰지 않는다. `font-synthesis: none`.
-- `<html lang="ko">`. 한자 표기 요소에는 `lang="ko-Hani"`를 쓰지 않는다(한국 자형을 유지).
-- 페이지 제목 「四柱萬歲曆」만 세로쓰기(`writing-mode: vertical-rl`)로 판심제처럼 세운다. 다른 곳에는 세로쓰기를 쓰지 않는다.
+- **Pretendard Variable** 하나로 쓴다. 한자는 Pretendard에 없어서 같은 계열인 **Pretendard JP Variable**이 이어받는다. 두 글꼴 모두 동적 서브셋으로 필요한 글자만 내려받는다.
+- 본문 16px, 행간 1.6, 자간 0. 제목(28px)만 -0.02em.
+- 굵기는 400(본문), 600(라벨), 700(제목과 명식판 한자)만 쓴다.
+- 제목·버튼·라벨은 `word-break: keep-all` + `overflow-wrap: anywhere`. 한글 기울임꼴 금지, `font-synthesis: none`.
+- 숫자 입력과 표의 숫자는 `font-variant-numeric: tabular-nums`.
 
 ## Layout
 
-- 한 단, 왼쪽 정렬, 본문 최대 폭 680px. 명식판과 표는 최대 760px까지 넓힌다.
-- 머리: 왼쪽에 한글 제목과 한 줄 설명, 오른쪽 끝에 세로 한자 제목.
-- 순서: 입력 → 기준 안내 → 명식판 → 원국 표 → 오행 → 십성 → 대운 → 올해 세운 → 내보내기 → 고지.
-- 기둥 순서는 전통대로 오른쪽부터 연·월·일·시. 화면 왼쪽부터 시·일·월·연.
-- 묶음 안 간격(8~16px)과 묶음 사이 간격(40~64px)을 분명히 다르게 둔다.
-- 모바일(<560px): 명식판 한자를 44px로 줄이고, 대운 줄은 가로 스크롤.
-
-```
-┌─────────────────────────────────────────────┐
-│ 사주 만세력                              四 │
-│ 생년월일시로 명식을 세웁니다              柱 │
-│                                           萬 │
-│ ╔═════════════════════════════════════╗  歲 │
-│ ║ 양력 · 음력 │ 생년월일 │ 시각 │ 성별 ║  曆 │
-│ ╚═════════════════════════════════════╝     │
-│ [ 명식 세우기 ]                             │
-│                                             │
-│ ※ 기준 안내                                 │
-│ ▓▓▓▓ 흑칠 명식판 (자개 한자 여덟 자) ▓▓▓▓  │
-│ ╔ 원국 표 (계선) ╗                          │
-│ 오행 막대 · 십성 개수 · 대운 줄 · 세운      │
-└─────────────────────────────────────────────┘
-```
+- 한 단, 왼쪽 정렬. 폼 최대 폭 480px(모바일 앱 폼과 같은 폭), 결과 최대 폭 760px.
+- 폼은 위에서 아래로: 달력 → 생년월일 → 태어난 시 → 성별 → (접힌) 계산 기준 → 버튼. 라벨은 칸 위에 둔다.
+- 결과 순서: 기준 안내 → 명식판 → 원국 표 → 오행 → 십성 → 대운 → 올해 세운 → 보관과 공유.
+- 묶음 안 간격 8~16px, 묶음 사이 40~64px.
+- 모바일(<560px): 버튼은 폭 전체, 명식판 한자 44px, 대운은 가로 스크롤.
 
 ## Elevation & Depth
 
-그림자를 쓰지 않는다. 깊이는 재질 차이로만 만든다. 한지는 평면이고, 명식판은 옻칠의 아주 옅은 광택(lacquer에서 lacquer-sheen으로 가는 방사형 그라데이션 하나)으로만 깊이를 낸다.
+그림자를 쓰지 않는다. 명식판만 자개 광택(겹친 선형 그라데이션 하나와 왼쪽 위 방사형 하이라이트 하나)으로 바탕에서 떠 보이게 한다.
 
 ## Shapes
 
-- 모서리: 입력 칸과 버튼 2px, 표와 명식판 0px.
-- 광곽: 원국 표 바깥은 주사색 이중선(`border: 3px double`), 안쪽 칸은 주사색 1px 선을 55% 불투명도로.
-- 명식판: 황동 1px 안쪽 테두리와 네 모서리의 감잡이(L자 황동 장식). 기둥 사이는 끊음질처럼 가는 자개 선.
-
-## Motion & Micro-interaction
-
-- 결과가 처음 나타날 때 명식판 한자 위로 자개 빛이 한 번 지나간다(`nacre-reveal`). 반복하지 않는다.
-- 그 밖의 등장 애니메이션은 없다. 버튼과 입력 칸의 상태 변화만 120ms.
-- `prefers-reduced-motion: reduce`이면 자개 빛 이동도 끈다.
-
-## Voice & Content Strategy
-
-- 해요체. 버튼은 동사로 끝나게 쓴다("명식 세우기", "링크 복사", "이 기기에 저장").
-- 계산 기준은 숨기지 않고 "※"로 시작하는 주석으로 쓴다. 조선 문서의 협주(夾註)처럼, 본문보다 작고 옅게.
-- 오류는 무엇이 틀렸는지와 고치는 방법을 함께 쓴다. 사과하지 않는다.
-- 운세를 단정하지 않는다. 계산 결과와 해석을 구분한다.
+- 입력 칸, 세그먼트, 버튼: 8px.
+- 명식판: 12px. 껍데기 조각처럼 조금 더 둥글게.
+- 표: 모서리 없음. 바깥 테두리 없이 가로선만.
 
 ## Components
 
-- **명식판**: 흑칠 바탕. 열마다 위에 기둥 이름(時·日·月·年과 한글), 가운데 천간·지지 한자(자개), 아래에 한글 독음. 일간 열은 황동 밑줄로 구분한다.
-- **원국 표**: 광곽과 계선. 첫 열은 항목 이름. 한자는 table-hanja, 설명은 small.
-- **오행 막대**: 다섯 줄. 한자·한글·개수와 오방색 막대. 막대 길이는 개수/8.
-- **대운 줄**: 10칸. 칸마다 나이, 세로로 천간·지지. 현재 대운은 주사색 테두리와 "지금" 표기.
-- **주석(※)**: 계산 기준과 주의 사항. 좌측 강조 막대를 쓰지 않는다.
-- **버튼**: 주요 행동은 쪽빛 채움, 보조 행동은 먹색 1px 테두리.
+널리 쓰이는 입력 컴포넌트를 쓴다.
+
+- **세그먼트 컨트롤**: 달력(양력 / 음력 / 음력 윤달), 성별(남자 / 여자), 태어난 시 방식(시각 입력 / 시진 선택 / 모름). 선택지가 2~3개이고 하나만 고르는 곳. 선택된 칸은 검정 채움.
+- **생년월일 칸**: 한 칸에 숫자만 치면 `1990.05.15`로 자동 서식. `inputmode="numeric"`, `autocomplete="bday"`. 휴대폰에서 숫자 키패드가 뜨고, 브라우저 자동완성도 받는다. 날짜를 벗어나면 칸 아래에 바로 알려준다.
+- **시각 칸**: `14:30`처럼 자동 서식(24시간). 숫자 키패드.
+- **시진 선택**: 12시진을 시각 범위와 함께 고르는 목록(자시 23:30~01:29 …). 정확한 시각은 모르지만 대략의 시간대를 아는 사람용.
+- **주요 버튼**: 검정 채움, 높이 52px.
+- **명식판**: 흰 자개 바탕, 열마다 기둥 이름, 천간·지지 한자(검정 700), 한글 독음. 일간 열은 한글 독음 아래 검정 밑줄.
+- **표**: 가로선(line)만. 머리 행은 600.
+- **대운 줄**: 10칸 가로 목록. 현재 대운은 검정 2px 테두리와 "지금".
+- **주석(※)**: 계산 기준과 주의 사항. 14px, ink-soft.
+
+## Motion & Micro-interaction
+
+- 결과가 처음 나타날 때 명식판의 자개 광택이 한 번 비껴 지나간다. 반복하지 않는다.
+- 컨트롤 상태 변화만 120ms. `prefers-reduced-motion: reduce`이면 모두 끈다.
+
+## Voice & Content Strategy
+
+- 해요체. 버튼은 동사로("명식 보기", "링크 복사", "이 기기에 저장").
+- 오류는 무엇이 틀렸는지와 고치는 방법을 함께 쓴다.
+- 운세를 단정하지 않는다. 겁주는 표현을 쓰지 않는다. 계산 결과와 해석을 구분한다.
 
 ## Do's and Don'ts
 
 Do
-- 나전은 명식판에만. 한 화면에 반짝이는 곳은 한 곳.
-- 오행 색은 오행을 나타낼 때만, 항상 글자와 함께.
-- 계산 기준(경도 보정, 자시, 절입 시각)을 결과 옆에 밝힌다.
+- 자개 광택은 명식판에만.
+- 강조는 검정 하나로.
+- 계산 기준(경도 보정, 자시, 절입, 시진)을 결과 위에 밝힌다.
 
-Don't (oh-my-design slop 규칙 기준)
-- 모든 구역을 같은 카드로 감싸지 않는다(LAYOUT-02, VISUAL-03).
-- 제목 위에 영문 대문자 라벨이나 장식용 라벨을 달지 않는다(TYPE-02).
-- 순서가 아닌 내용에 01/02/03 번호를 붙이지 않는다(LAYOUT-04).
-- 보라·청록 그라데이션, 흐린 원형 배경, 그라데이션 글자를 명식판 밖에서 쓰지 않는다(VISUAL-05).
-- 붓글씨 폰트, 한지 질감 사진, 단청·태극 문양을 장식으로 깔지 않는다.
-- 링크와 버튼 글자 뒤에 화살표를 붙이지 않는다. 메타 정보를 가운뎃점으로 이어 붙이지 않는다.
-- 근거 없는 찬사 문구("정확한", "프리미엄")를 쓰지 않는다(COPY-01).
+Don't
+- 카드 반복, 그림자, 흐린 원형 배경, 장식 그라데이션(명식판 밖).
+- 제목 위 영문 대문자 라벨, 의미 없는 번호(01/02), 아이콘 타일, 버튼 글자 뒤 화살표.
+- 가운뎃점으로 이어 붙인 메타 문자열, 모노스페이스 라벨.
+- 붓글씨·명조 장식 폰트, 전통 문양 배경.
+- 근거 없는 찬사("정확한", "프리미엄"), 공포를 주는 문구("큰일 납니다").

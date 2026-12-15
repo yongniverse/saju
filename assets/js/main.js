@@ -7,7 +7,6 @@ import { JIJANGGAN, sipsin, sipsinOfBranch, unsung, elementCount, sipsinCount, Y
 const form = document.getElementById('saju-form');
 const errorEl = document.getElementById('error');
 const resultEl = document.getElementById('result');
-const leapWrap = document.getElementById('leap-wrap');
 const savedNote = document.getElementById('saved-note');
 const STORAGE_KEY = 'saju.savedInput';
 
@@ -15,9 +14,6 @@ const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ganjiKo = (p) => `${STEMS[p.stem]}${BRANCHES[p.branch]}`;
 const ganjiHanja = (p) => `${STEMS_HANJA[p.stem]}${BRANCHES_HANJA[p.branch]}`;
-const EL_VAR = ['--wood', '--fire', '--earth', '--metal', '--water'];
-// 글자마다 자개 빛이 다르게 걸리도록 그라데이션 위치를 어긋나게 둠
-const NACRE_POS = [6, 58, 34, 88, 72, 20, 48, 96];
 const SIPSIN_ORDER = ['비견', '겁재', '식신', '상관', '편재', '정재', '편관', '정관', '편인', '정인'];
 
 // 받침 유무에 따라 '이에요/예요'
@@ -32,25 +28,88 @@ function kst(ms) {
 }
 
 // ---------- 입력 ----------
+const dateEl = form.elements.date;
+const timeEl = form.elements.time;
+const dateMsg = document.getElementById('date-msg');
+const timeMsg = document.getElementById('time-msg');
+const SIJIN_NAMES = ['자시', '축시', '인시', '묘시', '진시', '사시', '오시', '미시', '신시', '유시', '술시', '해시'];
+
+// 숫자만 받아 1990.05.15 / 14:30 형태로 서식
+function formatDate(v) {
+  const d = v.replace(/\D/g, '').slice(0, 8);
+  if (d.length <= 4) return d;
+  if (d.length <= 6) return `${d.slice(0, 4)}.${d.slice(4)}`;
+  return `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}`;
+}
+function formatTime(v) {
+  const d = v.replace(/\D/g, '').slice(0, 4);
+  return d.length <= 2 ? d : `${d.slice(0, 2)}:${d.slice(2)}`;
+}
+function bindMask(el, fmt) {
+  el.addEventListener('input', () => {
+    const atEnd = el.selectionStart === el.value.length;
+    el.value = fmt(el.value);
+    if (atEnd) el.setSelectionRange(el.value.length, el.value.length);
+    setMsg(el, el === dateEl ? dateMsg : timeMsg, '');
+  });
+}
+bindMask(dateEl, formatDate);
+bindMask(timeEl, formatTime);
+
+function setMsg(el, msgEl, text) {
+  msgEl.textContent = text;
+  msgEl.classList.toggle('is-error', !!text);
+  if (text) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+}
+
+function parseDate(v) {
+  const m = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(v);
+  return m ? { year: +m[1], month: +m[2], day: +m[3] } : null;
+}
+function parseTime(v) {
+  const m = /^(\d{2}):(\d{2})$/.exec(v);
+  if (!m) return null;
+  const h = +m[1], mi = +m[2];
+  return h <= 23 && mi <= 59 ? { hour: h, minute: mi } : null;
+}
+
 function readForm() {
   const f = new FormData(form);
-  const timeUnknown = f.get('timeUnknown') === 'on';
-  const [hh, mm] = (f.get('time') || '12:00').split(':').map(Number);
+  const cal = f.get('calendar');
+  const mode = f.get('timeMode');
+  const date = parseDate(dateEl.value) || {};
+  const time = mode === 'exact' ? parseTime(timeEl.value) : null;
   const lon = f.get('longitude');
   const lonSelect = form.elements.longitude;
   return {
-    calendar: f.get('calendar'),
-    isLeapMonth: f.get('calendar') === 'lunar' && f.get('leap') === 'on',
-    year: Number(f.get('year')),
-    month: Number(f.get('month')),
-    day: Number(f.get('day')),
-    hour: timeUnknown ? null : hh,
-    minute: timeUnknown ? null : mm,
+    calendar: cal === 'solar' ? 'solar' : 'lunar',
+    isLeapMonth: cal === 'lunar-leap',
+    year: date.year, month: date.month, day: date.day,
+    timeMode: mode,
+    hour: time ? time.hour : null,
+    minute: time ? time.minute : null,
+    sijin: mode === 'sijin' ? Number(f.get('sijin')) : null,
     gender: f.get('gender'),
     longitude: lon === 'none' ? null : Number(lon),
     city: lonSelect.options[lonSelect.selectedIndex].text,
     ziRule: f.get('ziRule'),
   };
+}
+
+// 입력 칸 바로 아래에 알려주고, 문제가 있으면 false
+function validate() {
+  let ok = true;
+  const d = parseDate(dateEl.value);
+  if (!dateEl.value) { setMsg(dateEl, dateMsg, '생년월일을 숫자 8자리로 넣어 주세요. 예: 19900515'); ok = false; }
+  else if (!d) { setMsg(dateEl, dateMsg, '연도 4자리, 월 2자리, 일 2자리로 넣어 주세요. 예: 1990.05.15'); ok = false; }
+  else if (d.month < 1 || d.month > 12) { setMsg(dateEl, dateMsg, '월은 01에서 12 사이로 넣어 주세요.'); ok = false; }
+  else if (d.day < 1 || d.day > 31) { setMsg(dateEl, dateMsg, '일은 01에서 31 사이로 넣어 주세요.'); ok = false; }
+  if (form.elements.timeMode.value === 'exact' && !parseTime(timeEl.value)) {
+    setMsg(timeEl, timeMsg, '시각을 24시간 4자리로 넣어 주세요. 예: 오후 2시 30분은 1430');
+    ok = false;
+  }
+  if (!ok) form.querySelector('[aria-invalid="true"]')?.focus();
+  return ok;
 }
 
 function formToParams() {
@@ -61,24 +120,16 @@ function formToParams() {
 
 function paramsToForm(params) {
   for (const el of form.elements) {
-    if (!el.name) continue;
-    if (el.type === 'radio') { if (params.has(el.name)) el.checked = el.value === params.get(el.name); }
-    else if (el.type === 'checkbox') el.checked = params.get(el.name) === 'on';
-    else if (params.has(el.name)) el.value = params.get(el.name);
+    if (!el.name || !params.has(el.name)) continue;
+    if (el.type === 'radio') el.checked = el.value === params.get(el.name);
+    else el.value = params.get(el.name);
   }
   syncForm();
 }
 
 function syncForm() {
-  leapWrap.hidden = form.elements.calendar.value !== 'lunar';
-  form.elements.time.disabled = form.elements.timeUnknown.checked;
-}
-
-function validate(input) {
-  if (!input.year || !input.month || !input.day) return '생년월일을 모두 입력해 주세요.';
-  if (input.month < 1 || input.month > 12) return '월은 1에서 12 사이로 입력해 주세요.';
-  if (input.hour !== null && Number.isNaN(input.hour)) return '태어난 시각을 입력하거나 "모름"을 골라 주세요.';
-  return null;
+  const mode = form.elements.timeMode.value;
+  form.querySelectorAll('.sub[data-mode]').forEach((el) => { el.hidden = el.dataset.mode !== mode; });
 }
 
 // ---------- 안내 문구(※) ----------
@@ -94,6 +145,10 @@ function buildNotes(input, r) {
     }
     if (u.daeunSuRange[0] !== u.daeunSuRange[1]) notes.push(`대운수는 태어난 시각에 따라 ${u.daeunSuRange[0]}~${u.daeunSuRange[1]} 사이예요.`);
     if (u.directionVaries) notes.push('연주가 바뀌면 대운 방향(순행/역행)도 바뀌어요.');
+  } else if (r.bySijin) {
+    notes.push(`${SIJIN_NAMES[input.sijin]}를 골라 시주를 ${SIJIN_NAMES[input.sijin]}로 정했어요. 대운수는 그 시진의 가운데 시각으로 계산했어요.`);
+    const day = 36 * 3600e3;
+    if (r.utcMs - r.terms.prev.ms < day || r.terms.next.ms - r.utcMs < day) notes.push('절입일 무렵이라 정확한 시각에 따라 월주가 달라질 수 있어요. 시각을 알면 "시각 입력"으로 다시 계산해 보세요.');
   } else {
     const off = r.offsetMinutes;
     if (off === 570 || off === 600) notes.push(`서머타임 기간(당시 UTC+${Math.floor(off / 60)}:${pad(off % 60)})이라 시계 시각에서 1시간을 빼고 계산했어요.`);
@@ -122,25 +177,24 @@ function render(input, r) {
   const dayStem = pillars.day.stem;
   const cols = [['時', '시주', pillars.hour, 'hour'], ['日', '일주', pillars.day, 'day'], ['月', '월주', pillars.month, 'month'], ['年', '연주', pillars.year, 'year']];
   const sd = r.solarDate, ld = r.lunarDate;
-  const g = input.gender === 'M' ? '남' : '여';
-  const timeText = r.timeKnown ? `${pad(input.hour)}:${pad(input.minute)}` : '시각 모름';
+  const g = input.gender === 'M' ? '남자' : '여자';
+  const timeText = r.bySijin ? SIJIN_NAMES[input.sijin] : r.timeKnown ? `${pad(input.hour)}:${pad(input.minute)}` : '시각 모름';
   const dateLine = `양력 ${sd.y}년 ${sd.m}월 ${sd.d}일` + (ld ? `, 음력 ${ld.y}년 ${ld.isLeap ? '윤' : ''}${ld.m}월 ${ld.d}일` : '');
 
   const boardLabel = cols.map(([, n, p]) => `${n} ${p ? ganjiKo(p) : '모름'}`).join(', ');
   const board = `
-    <div class="board is-new" role="img" aria-label="명식: ${boardLabel}">
-      <span class="corner c-tl"></span><span class="corner c-tr"></span><span class="corner c-bl"></span><span class="corner c-br"></span>
-      ${cols.map(([h, n, p, key], i) => `
+    <div class="plate is-new" role="img" aria-label="명식: ${boardLabel}">
+      ${cols.map(([h, n, p, key]) => `
         <div class="pillar${key === 'day' ? ' is-day' : ''}">
-          <span class="pillar-name">${h}<small>${n}</small></span>
-          ${p ? `<span class="glyph" style="--pos: ${NACRE_POS[i * 2]}%">${STEMS_HANJA[p.stem]}</span><span class="glyph" style="--pos: ${NACRE_POS[i * 2 + 1]}%">${BRANCHES_HANJA[p.branch]}</span><span class="reading">${ganjiKo(p)}</span>`
-              : `<span class="glyph is-empty">·</span><span class="glyph is-empty">·</span><span class="reading">모름</span>`}
+          <span class="pillar-name">${n}</span>
+          ${p ? `<span class="glyph">${STEMS_HANJA[p.stem]}</span><span class="glyph">${BRANCHES_HANJA[p.branch]}</span><span class="reading">${ganjiKo(p)}</span>`
+              : `<span class="glyph is-empty">-</span><span class="glyph is-empty">-</span><span class="reading">모름</span>`}
         </div>`).join('')}
     </div>`;
 
   const cell = (fn) => cols.map(([, , p]) => `<td>${p ? fn(p) : '<span class="dim">모름</span>'}</td>`).join('');
   const table = `
-    <div class="ruled-wrap"><table class="ruled">
+    <div class="table-wrap"><table class="table">
       <thead><tr><th scope="col"><span class="sr-only">항목</span></th>${cols.map(([h, n]) => `<th scope="col">${n}</th>`).join('')}</tr></thead>
       <tbody>
         <tr><th scope="row">천간 십성</th>${cell((p) => (p === pillars.day ? '일간' : sipsin(dayStem, p.stem)))}</tr>
@@ -159,7 +213,7 @@ function render(input, r) {
       ${ELEMENTS.map((e, i) => `
         <li>
           <span class="el-name">${ELEMENTS_HANJA[i]}<small>${e}</small></span>
-          <span class="el-track" aria-hidden="true"><span class="el-bar" style="--c: var(${EL_VAR[i]}); width: ${(counts[i] / 8) * 100}%"></span></span>
+          <span class="el-track" aria-hidden="true"><span class="el-bar" style="width: ${(counts[i] / 8) * 100}%"></span></span>
           <span class="el-count">${counts[i]}</span>
         </li>`).join('')}
     </ul>`;
@@ -186,9 +240,11 @@ function render(input, r) {
         ${isNow ? '<span class="now">지금</span>' : ''}
       </li>`;
   }).join('');
-  const daeunLede = r.timeKnown
+  const daeunLede = r.timeKnown && !r.bySijin
     ? `${daeun.forward ? '순행' : '역행'}, 대운수 ${daeun.daeunSu}. ${daeun.forward ? '다음' : '이전'} 절입까지 ${daeun.days.toFixed(1)}일을 3으로 나눈 값(${daeun.exactYears.toFixed(2)}년)을 반올림했어요. 시작 연도는 출생 연도에 나이를 더한 값이에요.`
-    : `${daeun.forward ? '순행' : '역행'}, 대운수 ${r.unknownTime.daeunSuRange.join('~')}(시각 모름). 아래 나이는 정오 출생 기준이에요.`;
+    : r.bySijin
+      ? `${daeun.forward ? '순행' : '역행'}, 대운수 ${daeun.daeunSu}. ${SIJIN_NAMES[input.sijin]} 가운데 시각 기준이라 1년 정도 차이가 날 수 있어요.`
+      : `${daeun.forward ? '순행' : '역행'}, 대운수 ${r.unknownTime.daeunSuRange.join('~')}(시각 모름). 아래 나이는 정오 출생 기준이에요.`;
 
   const sy = yearPillarAt(now);
   const seun = `
@@ -240,7 +296,7 @@ function render(input, r) {
         <div class="share" id="share" hidden>
           <p>이 링크에는 생년월일시와 성별이 그대로 들어가요. 링크를 받은 사람은 그 정보를 볼 수 있어요.</p>
           <div class="share-row">
-            <input class="share-url" id="share-url" type="text" readonly aria-label="결과 링크">
+            <input class="text" id="share-url" type="text" readonly aria-label="결과 링크">
             <button type="button" class="btn btn-primary" data-action="copy-link">링크 복사</button>
           </div>
         </div>
@@ -266,14 +322,15 @@ function plainText(input, r, dateLine, timeText, g, counts, sy) {
 
 function calculate() {
   errorEl.hidden = true;
+  if (!validate()) { resultEl.innerHTML = ''; return; }
   const input = readForm();
-  const problem = validate(input);
-  if (problem) return showError(problem);
   try {
     render(input, calculateSaju(input));
     resultEl.querySelector('.result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   } catch (e) {
-    showError(e.message);
+    // 날짜 자체가 문제면 생년월일 칸 아래에, 그 밖은 폼 아래에
+    if (/날짜|음력|윤|출생만/.test(e.message)) { resultEl.innerHTML = ''; setMsg(dateEl, dateMsg, e.message); dateEl.focus(); }
+    else showError(e.message);
   }
 }
 
@@ -333,6 +390,7 @@ savedNote.addEventListener('click', (e) => {
 });
 
 form.addEventListener('change', syncForm);
+dateEl.addEventListener('blur', () => { if (dateEl.value && !parseDate(dateEl.value)) setMsg(dateEl, dateMsg, '연도 4자리, 월 2자리, 일 2자리로 넣어 주세요. 예: 1990.05.15'); });
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   calculate();

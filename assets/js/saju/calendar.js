@@ -39,7 +39,7 @@ export function lunarToSolar(y, m, d, isLeap) {
   const row = LUNAR[y - LUNAR_START_YEAR];
   if (!row) throw new Error(`음력은 ${LUNAR_RANGE[0]}~${LUNAR_RANGE[1]}년만 계산할 수 있어요. 양력 날짜로 넣어 주세요.`);
   const [newYear, leap, bits] = row;
-  if (isLeap && leap !== m) throw new Error(`${y}년에는 음력 윤${m}월이 없어요. ${leap ? `이해 윤달은 ${leap}월이에요.` : '이해에는 윤달이 없어요.'} 윤달 표시를 확인해 주세요.`);
+  if (isLeap && leap !== m) throw new Error(`${y}년에는 음력 윤${m}월이 없어요. ${leap ? `이해 윤달은 ${leap}월이에요.` : '이해에는 윤달이 없어요.'} 달력에서 "음력"과 "음력 윤달" 중 무엇을 골랐는지 확인해 주세요.`);
 
   let offset = 0;
   let i = 0;

@@ -28,7 +28,8 @@ function termsAround(year) {
 function computeCore(input) {
   const { calendar, isLeapMonth, gender, longitude = 126.98, ziRule = 'jeong' } = input;
   let { year: y, month: m, day: d } = input;
-  const timeKnown = input.hour !== null && input.hour !== undefined;
+  const bySijin = Number.isInteger(input.sijin);
+  const timeKnown = bySijin || (input.hour !== null && input.hour !== undefined);
   const hour = timeKnown ? input.hour : 12;
   const minute = timeKnown ? (input.minute ?? 0) : 0;
 
@@ -42,11 +43,19 @@ function computeCore(input) {
   }
   if (hour < 0 || hour > 23 || minute < 0 || minute > 59) throw new Error('태어난 시각을 00:00~23:59 사이로 넣어 주세요.');
 
-  // 1) 출생 순간(UTC). 역사적 시간대와 서머타임 반영
-  const { utcMs, offsetMinutes } = seoulWallTimeToUtc(y, m, d, hour, minute);
-
-  // 2) 시주·일주에 쓸 현지 시각: 경도 보정 시 지방평균시(UTC + 경도×4분)
-  const localMs = longitude === null ? Date.UTC(y, m - 1, d, hour, minute) : utcMs + longitude * 240000;
+  // 1) 출생 순간(UTC)과 2) 시주·일주에 쓸 현지 태양시
+  let utcMs, offsetMinutes, localMs;
+  if (bySijin) {
+    // 시진을 고른 경우: 그 시진의 가운데 시각(태양시)으로 본다. 자시는 그날 0시
+    const lon = longitude ?? 126.98;
+    localMs = Date.UTC(y, m - 1, d, input.sijin * 2, 0);
+    utcMs = localMs - lon * 240000;
+    offsetMinutes = null;
+  } else {
+    // 역사적 시간대와 서머타임 반영 후, 경도 보정 시 지방평균시(UTC + 경도×4분)
+    ({ utcMs, offsetMinutes } = seoulWallTimeToUtc(y, m, d, hour, minute));
+    localMs = longitude === null ? Date.UTC(y, m - 1, d, hour, minute) : utcMs + longitude * 240000;
+  }
   const local = new Date(localMs);
   const ly = local.getUTCFullYear(), lm = local.getUTCMonth() + 1, ld = local.getUTCDate();
   const lh = local.getUTCHours(), lmin = local.getUTCMinutes();
@@ -71,7 +80,7 @@ function computeCore(input) {
 
   // 5) 일주: 현지 날짜 기준. 정자시면 23시부터 다음 날
   let dayJdn = toJdn(ly, lm, ld);
-  if (timeKnown && ziRule === 'jeong' && lh >= 23) dayJdn += 1;
+  if (timeKnown && !bySijin && ziRule === 'jeong' && lh >= 23) dayJdn += 1;
   const dayIdx = mod(dayJdn + 49, 60);
   const dayStem = dayIdx % 10, dayBranch = dayIdx % 12;
 
@@ -79,7 +88,7 @@ function computeCore(input) {
   let hourPillar = null;
   if (timeKnown) {
     const hourBranch = Math.floor(((lh * 60 + lmin) + 60) / 120) % 12;
-    const baseStem = (ziRule === 'ya' && lh >= 23) ? (dayStem + 1) % 10 : dayStem;
+    const baseStem = (!bySijin && ziRule === 'ya' && lh >= 23) ? (dayStem + 1) % 10 : dayStem;
     const hourStem = mod((baseStem % 5) * 2 + hourBranch, 10);
     hourPillar = { stem: hourStem, branch: hourBranch };
   }
@@ -103,6 +112,7 @@ function computeCore(input) {
     solarDate: sd,
     lunarDate: solarToLunar(sd.y, sd.m, sd.d),
     timeKnown,
+    bySijin,
     utcMs,
     offsetMinutes,
     localTime: timeKnown ? { y: ly, m: lm, d: ld, h: lh, min: lmin } : null,

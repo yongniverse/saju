@@ -89,3 +89,12 @@ test('양력→음력, 세운', async () => {
   const p = yearPillarAt(Date.UTC(2026, 11, 15));
   assert.deepEqual([p.year, p.stem, p.branch], [2026, 2, 6]); // 병오
 });
+
+test('시진 선택: 오시를 고르면 시주 지지는 오', async () => {
+  const { calculateSaju } = await import('../assets/js/saju/pillars.js');
+  const r = calculateSaju({ ...base, year: 2000, month: 1, day: 1, hour: null, sijin: 6 });
+  assert.equal(r.pillars.hour.branch, 6);
+  assert.equal(names(r), '기묘 병자 무오 무오');
+  const z = calculateSaju({ ...base, year: 2000, month: 1, day: 1, hour: null, sijin: 0 });
+  assert.equal(names(z), '기묘 병자 무오 임자');
+});
