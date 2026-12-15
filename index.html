@@ -8,63 +8,35 @@ layout: default
     </header>
 
     <form id="saju-form" class="form" novalidate>
-      <div class="field">
-        <span class="field-label" id="lbl-calendar">달력</span>
-        <div class="seg seg-3" role="radiogroup" aria-labelledby="lbl-calendar">
-          <label><input type="radio" name="calendar" value="solar" checked><span>양력</span></label>
-          <label><input type="radio" name="calendar" value="lunar"><span>음력</span></label>
-          <label><input type="radio" name="calendar" value="lunar-leap"><span>음력 윤달</span></label>
-        </div>
-        <p class="field-msg" id="cal-msg" aria-live="polite"></p>
-      </div>
+      <select class="text" name="gender" aria-label="성별">
+        <option value="M">남자</option>
+        <option value="F">여자</option>
+      </select>
 
       <div class="field">
-        <label class="field-label" for="f-date">생년월일</label>
-        <input id="f-date" class="text" type="text" name="date" inputmode="numeric" autocomplete="bday" placeholder="1990.05.15" enterkeyhint="next" aria-describedby="date-msg" required>
+        <div class="date-picker" role="group" aria-label="생년월일">
+          <select class="text" aria-label="출생 연도" aria-describedby="date-msg" autocomplete="bday-year" required><option value="">연도</option></select>
+          <select class="text" aria-label="출생 월" aria-describedby="date-msg" autocomplete="bday-month" required><option value="">월</option></select>
+          <select class="text" aria-label="출생 일" aria-describedby="date-msg" autocomplete="bday-day" required><option value="">일</option></select>
+        </div>
         <p class="field-msg" id="date-msg" aria-live="polite"></p>
       </div>
 
       <div class="field">
-        <span class="field-label" id="lbl-time">태어난 시</span>
-        <div class="seg seg-2" role="radiogroup" aria-labelledby="lbl-time">
-          <label><input type="radio" name="timeMode" value="exact" checked><span>시각 입력</span></label>
-          <label><input type="radio" name="timeMode" value="unknown"><span>모름</span></label>
-        </div>
-        <div class="sub" data-mode="exact">
-          <input id="f-time" class="text" type="text" name="time" inputmode="numeric" placeholder="14:30" enterkeyhint="done" aria-label="태어난 시각 (24시간)" aria-describedby="time-msg">
-          <p class="field-msg" id="time-msg" aria-live="polite"></p>
-        </div>
-        <div class="sub" data-mode="unknown" hidden>
-          <p class="field-msg">시주 없이 세 기둥으로 계산해요. 출생증명서나 산모수첩, 태어난 병원 기록에 시각이 적혀 있을 수 있어요.</p>
-        </div>
-      </div>
-
-      <div class="field">
-        <span class="field-label" id="lbl-gender">성별</span>
-        <div class="seg seg-2" role="radiogroup" aria-labelledby="lbl-gender">
-          <label><input type="radio" name="gender" value="M" checked><span>남자</span></label>
-          <label><input type="radio" name="gender" value="F"><span>여자</span></label>
-        </div>
-      </div>
-
-      <div class="field">
-        <label class="field-label" for="f-lon">출생지</label>
-        <select id="f-lon" class="text" name="longitude">
-          <option value="126.98" selected>서울</option>
-          <option value="126.71">인천</option>
-          <option value="127.01">수원</option>
-          <option value="127.73">춘천</option>
-          <option value="128.90">강릉</option>
-          <option value="127.49">청주</option>
-          <option value="127.38">대전</option>
-          <option value="127.15">전주</option>
-          <option value="126.85">광주</option>
-          <option value="128.60">대구</option>
-          <option value="129.31">울산</option>
-          <option value="129.08">부산</option>
-          <option value="126.53">제주</option>
-          <option value="none">보정하지 않음</option>
+        <select class="text" id="f-time" aria-label="태어난 시" aria-describedby="time-msg" required>
+          <option value="">태어난 시</option>
+          <option value="unknown">입력 안함</option>
         </select>
+        <p class="field-msg" id="time-msg" aria-live="polite"></p>
+      </div>
+
+      <div class="field">
+        <select class="text" name="calendar" aria-label="달력" aria-describedby="cal-msg">
+          <option value="solar">양력</option>
+          <option value="lunar">음력</option>
+          <option value="lunar-leap">음력 윤달</option>
+        </select>
+        <p class="field-msg" id="cal-msg" aria-live="polite"></p>
       </div>
 
       <button type="submit" class="btn btn-primary btn-block">내 사주 조회</button>

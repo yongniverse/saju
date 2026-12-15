@@ -99,6 +99,18 @@ test('시진 선택: 오시를 고르면 시주 지지는 오', async () => {
   assert.equal(names(z), '기묘 병자 무오 임자');
 });
 
+test('지역 없는 시진은 표시한 구간의 중앙 시각을 사용한다', async () => {
+  const { calculateSaju } = await import('../assets/js/saju/pillars.js');
+  const input = { ...base, year: 2000, month: 1, day: 1, longitude: null };
+  for (const [sijin, hour] of [[0, 0], [2, 4], [11, 22]]) {
+    const r = calculateSaju({ ...input, hour: null, sijin });
+    const midpoint = calculateSaju({ ...input, hour, minute: 30 });
+    assert.equal(r.utcMs, midpoint.utcMs);
+    assert.equal(r.pillars.hour.branch, sijin);
+    assert.deepEqual(r.pillars.day, midpoint.pillars.day);
+  }
+});
+
 // ---------- 해석 엔진 ----------
 import { analyzeChart, branchRelations, stemRelation, sinsalOf, evaluatePeriod, monthsOfYear } from '../assets/js/saju/reading.js';
 import { composeReading } from '../assets/js/saju/compose.js';

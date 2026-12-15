@@ -46,11 +46,17 @@ function computeCore(input) {
   // 1) 출생 순간(UTC)과 2) 시주·일주에 쓸 현지 태양시
   let utcMs, offsetMinutes, localMs;
   if (bySijin) {
-    // 시진을 고른 경우: 그 시진의 가운데 시각(태양시)으로 본다. 자시는 그날 0시
-    const lon = longitude ?? 126.98;
-    localMs = Date.UTC(y, m - 1, d, input.sijin * 2, 0);
-    utcMs = localMs - lon * 240000;
-    offsetMinutes = null;
+    const midpointHour = input.sijin * 2;
+    if (longitude === null) {
+      // 지역 보정이 없으면 선택창에 표시된 구간의 중앙 시각(자시는 그날 00:30)을 쓴다.
+      localMs = Date.UTC(y, m - 1, d, midpointHour, 30);
+      ({ utcMs, offsetMinutes } = seoulWallTimeToUtc(y, m, d, midpointHour, 30));
+    } else {
+      // 출생지 경도가 담긴 예전 링크는 기존 태양시 기준을 유지한다.
+      localMs = Date.UTC(y, m - 1, d, midpointHour, 0);
+      utcMs = localMs - longitude * 240000;
+      offsetMinutes = null;
+    }
   } else {
     // 역사적 시간대와 서머타임 반영 후, 경도 보정 시 지방평균시(UTC + 경도×4분)
     ({ utcMs, offsetMinutes } = seoulWallTimeToUtc(y, m, d, hour, minute));

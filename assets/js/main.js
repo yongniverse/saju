@@ -32,7 +32,7 @@ function scatterMotifs() {
     motif.style.setProperty('--motif-x', `${Math.random() * 6 - 3}vw`);
     motif.style.setProperty('--motif-y', `${Math.random() * 6 - 3}dvh`);
     motif.style.setProperty('--motif-scale', 0.75 + Math.random() * 0.25);
-    motif.style.setProperty('--motif-opacity', 0.09 + Math.random() * 0.05);
+    motif.style.setProperty('--motif-opacity', 0.62 + Math.random() * 0.08);
     motif.style.setProperty('--motif-rotation', `${Math.random() * 30 - 15}deg`);
     layer.append(motif);
   }
@@ -62,25 +62,31 @@ function kst(ms) {
 }
 
 // ---------- 입력 ----------
-const dateEl = form?.elements.date;
-const timeEl = form?.elements.time;
+const dateParts = [...document.querySelectorAll('.date-picker select')];
+const timeEl = document.getElementById('f-time');
 const dateMsg = document.getElementById('date-msg');
 const calMsg = document.getElementById('cal-msg');
 const timeMsg = document.getElementById('time-msg');
 const SIJIN_NAMES = ['자시', '축시', '인시', '묘시', '진시', '사시', '오시', '미시', '신시', '유시', '술시', '해시'];
 
-// 숫자만 받아 1990.05.15 / 14:30 형태로 서식
+function selectedDate() {
+  return dateParts.map((el) => el.value).join('.');
+}
+
+function restoreDate(values) {
+  dateParts.forEach((el, i) => {
+    el.value = values[i] || '';
+    if (el.selectedIndex < 0) el.selectedIndex = 0;
+  });
+}
+
+// 붙여 넣은 숫자를 1990.05.15 형식으로 바꿈
 function formatDate(v) {
   const d = v.replace(/\D/g, '').slice(0, 8);
   if (d.length <= 4) return d;
   if (d.length <= 6) return `${d.slice(0, 4)}.${d.slice(4)}`;
   return `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}`;
 }
-function formatTime(v) {
-  const d = v.replace(/\D/g, '').slice(0, 4);
-  return d.length <= 2 ? d : `${d.slice(0, 2)}:${d.slice(2)}`;
-}
-
 // 붙여 넣거나 자동완성으로 들어온 여러 형식을 1990.05.15로 바꿈. 두 자리 연도는 추정하고 알려 줌
 let yearGuessNote = '';
 function normalizeDateText(raw) {
@@ -92,47 +98,33 @@ function normalizeDateText(raw) {
   if (m[1].length === 2) {
     const nowYY = new Date().getFullYear() % 100;
     y += y > nowYY ? 1900 : 2000;
-    yearGuessNote = `${m[1]}년을 ${y}년으로 읽었어요. 다르면 네 자리로 고쳐 주세요.`;
+    yearGuessNote = `${m[1]}년을 ${y}년으로 읽었어요. 다르면 연도를 다시 선택해 주세요.`;
   }
   return `${y}.${String(+m[2]).padStart(2, '0')}.${String(+m[3]).padStart(2, '0')}`;
 }
-// 오후 2시 30분, 2:30 PM, 14시 30분, 14시 같은 표현을 14:30으로
-function normalizeTimeText(raw) {
-  const t = raw.trim().toLowerCase();
-  const m = /^(오전|오후|am|pm)?\s*(\d{1,2})\s*(?:[:시]\s*(\d{1,2})?\s*분?)?\s*(am|pm)?$/.exec(t);
-  if (!m || (!m[1] && !m[4] && !/[:시]/.test(t))) return formatTime(t);
-  let h = +m[2];
-  const mi = m[3] ? +m[3] : 0;
-  const pm = m[1] === '오후' || m[1] === 'pm' || m[4] === 'pm';
-  const am = m[1] === '오전' || m[1] === 'am' || m[4] === 'am';
-  if (pm && h < 12) h += 12;
-  if (am && h === 12) h = 0;
-  if (h > 23 || mi > 59) return formatTime(t);
-  return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
-}
-
-function bindMask(el, fmt, normalize, onChange) {
-  el.addEventListener('input', (e) => {
-    const pasted = !e.inputType || /insertFromPaste|insertReplacementText|insertFromDrop/.test(e.inputType);
-    if (el === dateEl && !pasted) yearGuessNote = '';
-    const atEnd = el.selectionStart === el.value.length;
-    el.value = pasted ? normalize(el.value) : fmt(el.value);
-    if (atEnd) el.setSelectionRange(el.value.length, el.value.length);
-    setMsg(el, el === dateEl ? dateMsg : timeMsg, '');
-    onChange(e.inputType && e.inputType.startsWith('insert'));
-  });
-  el.addEventListener('blur', () => {
-    if (/[^\d.:]/.test(el.value)) { el.value = normalize(el.value); onChange(false); }
+function bindDatePaste() {
+  dateParts[0].parentElement.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const values = normalizeDateText(e.clipboardData.getData('text')).split('.');
+    const valid = values.length === dateParts.length && dateParts.every((el, i) =>
+      values[i] && Array.from(el.options).some((option) => option.value === values[i]));
+    if (!valid) {
+      setMsg(dateParts[0], dateMsg, '붙여 넣은 값을 확인하고 목록에서 골라 주세요.');
+      return;
+    }
+    restoreDate(values);
+    dateParts.forEach((el) => el.removeAttribute('aria-invalid'));
+    checkDate();
   });
 }
 
 // 생년월일이 실제 날짜인지 확인. 문제가 있으면 칸 아래에 고치는 법을 쓰고 null
 function checkDate() {
-  const d = parseDate(dateEl.value);
+  const d = parseDate(selectedDate());
+  const dateEl = dateParts[2];
   const cal = form.elements.calendar.value;
-  updateCalendarHint(d);
-  if (!d) { if (!dateMsg.classList.contains('is-error')) setInfo(dateMsg, yearGuessNote); return null; }
-  if (d.year < 1900 || d.year > 2100) return null;
+  updateCalendarHint();
+  if (!d) return null;
   try {
     let solar;
     if (cal === 'solar') {
@@ -151,13 +143,12 @@ function checkDate() {
 }
 
 // 달력 아래: 음력이면 그해 윤달 안내. 윤달이 없는 해에는 '음력 윤달'을 고를 수 없게
-function updateCalendarHint(d) {
-  const leapInput = form.querySelector('input[name="calendar"][value="lunar-leap"]');
+function updateCalendarHint() {
+  const leapOption = form.querySelector('option[value="lunar-leap"]');
   const cal = form.elements.calendar.value;
-  const y = d ? d.year : (/^\d{4}/.test(dateEl.value) ? +dateEl.value.slice(0, 4) : null);
+  const y = Number(dateParts[0].value) || null;
   const leap = y ? leapMonthOf(y) : null;
-  leapInput.disabled = leap === 0 && cal !== 'lunar-leap';
-  leapInput.closest('label').classList.toggle('is-disabled', leap === 0);
+  leapOption.disabled = leap === 0 && cal !== 'lunar-leap';
   if (cal === 'solar' || y === null) { setInfo(calMsg, ''); return; }
   if (leap === null) setInfo(calMsg, '음력은 1900~2049년만 계산할 수 있어요.');
   else if (leap === 0) setInfo(calMsg, `${y}년 음력에는 윤달이 없어요.${cal === 'lunar-leap' ? ' "음력"을 골라 주세요.' : ''}`);
@@ -194,6 +185,8 @@ function readInput(f) {
   const time = mode === 'exact' ? parseTime(f.get('time')) : null;
   if (!date || (mode === 'exact' && !time)) throw new Error('생년월일과 태어난 시를 다시 확인해 주세요.');
   const lon = f.get('longitude');
+  const sijin = f.get('sijin');
+  if (mode === 'sijin' && !/^(?:[0-9]|1[01])$/.test(sijin)) throw new Error('태어난 시를 다시 확인해 주세요.');
   return {
     calendar: cal === 'solar' ? 'solar' : 'lunar',
     isLeapMonth: cal === 'lunar-leap',
@@ -201,9 +194,9 @@ function readInput(f) {
     timeMode: mode,
     hour: time ? time.hour : null,
     minute: time ? time.minute : null,
-    sijin: mode === 'sijin' ? Number(f.get('sijin')) : null,
+    sijin: mode === 'sijin' ? Number(sijin) : null,
     gender: f.get('gender'),
-    longitude: lon === 'none' ? null : Number(lon),
+    longitude: lon === 'none' ? null : lon === null ? 126.98 : Number(lon),
     city: f.get('city'),
     ziRule: f.get('ziRule') === 'ya' ? 'ya' : 'jeong', // 화면에서는 정자시로 고정. 예전 링크의 야자시는 그대로 존중
   };
@@ -211,45 +204,46 @@ function readInput(f) {
 
 // 입력 칸 바로 아래에 알려주고, 문제가 있으면 false
 function validate() {
-  let ok = true;
-  const d = parseDate(dateEl.value);
-  if (!dateEl.value) { setMsg(dateEl, dateMsg, '생년월일을 숫자 8자리로 넣어 주세요. 예: 19900515'); ok = false; }
-  else if (!d) { setMsg(dateEl, dateMsg, '연도 4자리, 월 2자리, 일 2자리로 넣어 주세요. 예: 1990.05.15'); ok = false; }
-  else if (d.month < 1 || d.month > 12) { setMsg(dateEl, dateMsg, '월은 01에서 12 사이로 넣어 주세요.'); ok = false; }
-  else if (d.day < 1 || d.day > 31) { setMsg(dateEl, dateMsg, '일은 01에서 31 사이로 넣어 주세요.'); ok = false; }
-  else if (!checkDate()) ok = false;
-  if (form.elements.timeMode.value === 'exact' && !parseTime(timeEl.value)) {
-    setMsg(timeEl, timeMsg, '시각을 24시간 4자리로 넣어 주세요. 예: 오후 2시 30분은 1430');
-    ok = false;
-  }
-  if (!ok) form.querySelector('[aria-invalid="true"]')?.focus();
-  return ok;
+  const missingDate = dateParts.find((el) => !el.value);
+  const missingTime = !timeEl.value;
+  if (missingDate) setMsg(missingDate, dateMsg, '연도, 월, 일을 모두 골라 주세요.');
+  if (missingTime) setMsg(timeEl, timeMsg, '태어난 시를 고르거나 “입력 안함”을 선택해 주세요.');
+  const invalidDate = missingDate || (!checkDate() && dateParts[2]);
+  const invalid = invalidDate || (missingTime ? timeEl : null);
+  if (invalid) invalid.focus();
+  return !invalid;
 }
 
 function formToParams() {
   const params = new URLSearchParams(new FormData(form));
-  params.set('city', form.elements.longitude.selectedOptions[0].text);
+  params.set('date', selectedDate());
+  const time = timeEl.value;
+  params.set('longitude', 'none');
+  if (time === 'unknown') params.set('timeMode', 'unknown');
+  else if (parseTime(time)) {
+    params.set('timeMode', 'exact');
+    params.set('time', time);
+  } else {
+    params.set('timeMode', 'sijin');
+    params.set('sijin', time);
+  }
   return params;
 }
 
 function paramsToForm(params) {
-  // 예전 시진 링크를 고칠 때는 그 시진의 가운데 시각을 넣어 둔다
-  if (params.get('timeMode') === 'sijin' && params.has('sijin')) {
-    params = new URLSearchParams(params);
-    params.set('timeMode', 'exact');
-    params.set('time', `${String((Number(params.get('sijin')) * 2) % 24).padStart(2, '0')}:30`);
+  restoreDate((params.get('date') || '').split('.'));
+  const mode = params.get('timeMode');
+  const time = params.get('time');
+  if (mode === 'exact' && parseTime(time)) {
+    timeEl.add(new Option(`${time} (이전 입력)`, time, false, true));
+  } else {
+    timeEl.value = mode === 'sijin' ? params.get('sijin') : mode === 'unknown' ? mode : '';
+    if (timeEl.selectedIndex < 0) timeEl.selectedIndex = 0;
   }
-  for (const el of form.elements) {
-    if (!el.name || !params.has(el.name)) continue;
-    if (el.type === 'radio') el.checked = el.value === params.get(el.name);
-    else el.value = params.get(el.name);
+  for (const name of ['gender', 'calendar']) {
+    const select = form.elements[name];
+    if (Array.from(select.options).some((option) => option.value === params.get(name))) select.value = params.get(name);
   }
-  syncForm();
-}
-
-function syncForm() {
-  const mode = form.elements.timeMode.value;
-  form.querySelectorAll('.sub[data-mode]').forEach((el) => { el.hidden = el.dataset.mode !== mode; });
 }
 
 // ---------- 안내 문구(※) ----------
@@ -268,7 +262,7 @@ function buildNotes(input, r) {
   } else if (r.bySijin) {
     notes.push(`${SIJIN_NAMES[input.sijin]}를 골라 시주를 ${SIJIN_NAMES[input.sijin]}로 정했어요. 대운수는 그 시진의 가운데 시각으로 계산했어요.`);
     const day = 36 * 3600e3;
-    if (r.utcMs - r.terms.prev.ms < day || r.terms.next.ms - r.utcMs < day) notes.push('절입일 무렵이라 정확한 시각에 따라 월주가 달라질 수 있어요. 시각을 알면 "시각 입력"으로 다시 계산해 보세요.');
+    if (r.utcMs - r.terms.prev.ms < day || r.terms.next.ms - r.utcMs < day) notes.push('절입일 무렵에는 같은 시진 안에서도 태어난 시각에 따라 월주가 달라질 수 있어요.');
   } else {
     const off = r.offsetMinutes;
     if (off === 570 || off === 600) notes.push(`서머타임 기간(당시 UTC+${Math.floor(off / 60)}:${pad(off % 60)})이라 시계 시각에서 1시간을 빼고 계산했어요.`);
@@ -294,7 +288,7 @@ function buildNotes(input, r) {
 // ---------- 풀이 ----------
 const gradeChip = (grade, label = GRADE_LABEL[grade]) => `<span class="grade grade-${grade === '기회' ? 'good' : grade === '조심' ? 'care' : 'even'}">${label}</span>`;
 const paras = (lines) => lines.map((l) => `<p>${esc(l)}</p>`).join('');
-const why = (items) => `<details class="why"><summary>이렇게 계산했어요</summary><ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></details>`;
+const moreReading = (label, content) => `<details class="reading-more"><summary>${label}</summary>${content}</details>`;
 const monthLine = (label, months) => (months.length ? `<p class="pick"><span>${label}</span>${esc(months.join(', '))}</p>` : '');
 
 function renderReading(R) {
@@ -306,66 +300,44 @@ function renderReading(R) {
       ${gradeChip(m.eval.grade)}
       <span class="m-kw">${esc(m.keywords.join(', '))}</span>
     </li>`).join('');
-  const topicBlock = (title, grade, yearLines, months, pickLabel, label) => `
-    <div class="year-block">
-      <div class="sec-head"><h3>${title}</h3>${gradeChip(grade, label)}</div>
-      ${paras(yearLines)}
-      ${monthLine(pickLabel, months)}
-    </div>`;
+  const topic = (id, title, data, pickLabel, extra = '') => `
+    <section class="reading" aria-labelledby="${id}">
+      <div class="sec-head"><h2 id="${id}">${title}</h2>${gradeChip(data.grade, data === R.health ? HEALTH_GRADE_LABEL[data.grade] : undefined)}</div>
+      <p class="lead">${esc(data.yearLines[0])}</p>
+      ${pickLabel ? monthLine(pickLabel, data.months) : ''}
+      ${data.note ? `<p class="section-lede">${esc(data.note)}</p>` : ''}
+      ${moreReading(`${title} 자세히`, (data.type ? `<h3>${esc(data.type.title)}</h3>` : '') + paras(data.lines) + paras(data.yearLines.slice(1)) + extra)}
+    </section>`;
   return `
     <section class="reading" aria-labelledby="h-me">
       <h2 id="h-me">타고난 성향</h2>
-      <p class="lead">${esc(R.personality.lead)}</p>
-      ${paras(R.personality.lines)}
-      ${why(R.personality.basis)}
+      <p class="lead">${esc(R.personality.lines[0])}</p>
+      ${moreReading('성향 자세히', paras([R.personality.lead, ...R.personality.lines.slice(1)]))}
     </section>
 
     <section class="reading" aria-labelledby="h-year">
       <div class="sec-head"><h2 id="h-year">${esc(y.title)} 흐름</h2>${gradeChip(y.grade)}</div>
-      ${paras(y.lines)}
-      <ol class="months">${monthRows}</ol>
-      <p class="section-lede">사주에서 한 해는 1월 1일이 아니라 입춘(${esc(y.months[0].range.split('~')[0])})부터 시작하고, 달도 절기에 맞춰 바뀌어요.</p>
-      ${why(y.basis)}
+      <p class="lead">${esc(y.lines[0])}</p>
+      ${moreReading('연간 풀이와 월별 흐름', `${paras(y.lines.slice(1))}
+        <ol class="months">${monthRows}</ol>
+        <p class="section-lede">사주에서 한 해는 입춘(${esc(y.months[0].range.split('~')[0])})부터 시작하고, 달도 절기에 맞춰 바뀌어요.</p>`)}
     </section>
 
-    <section class="reading" aria-labelledby="h-money">
-      <h2 id="h-money">재물</h2>
-      ${paras(R.wealth.lines)}
-      ${topicBlock('2027년 재물운', R.wealth.grade, R.wealth.yearLines, R.wealth.months, '돈 흐름이 좋은 달')}
-      ${why(R.wealth.basis)}
-    </section>
-
-    <section class="reading" aria-labelledby="h-job">
-      <h2 id="h-job">직업과 이직</h2>
-      <p class="lead">${esc(R.career.type.title)}</p>
-      ${paras(R.career.lines)}
-      ${topicBlock('2027년 직업운', R.career.grade, R.career.yearLines, R.career.months, '일이 잘 풀리는 달')}
+    ${topic('h-money', '재물', R.wealth, '돈 흐름이 좋은 달')}
+    ${topic('h-job', '직업과 이직', R.career, '일이 잘 풀리는 달', `
       <div class="verdict">
         <h3>2027년에 이직해도 될까요?</h3>
         <p class="lead">${esc(R.career.move.title)}</p>
         <p>${esc(R.career.move.text)}</p>
-      </div>
-      ${why(R.career.basis)}
-    </section>
-
-    <section class="reading" aria-labelledby="h-love">
-      <h2 id="h-love">연애와 결혼</h2>
-      ${paras(R.love.lines)}
-      ${topicBlock('2027년 연애운', R.love.grade, R.love.yearLines, R.love.months, '인연이 가까워지는 달')}
-      ${why(R.love.basis)}
-    </section>
-
-    <section class="reading" aria-labelledby="h-health">
-      <h2 id="h-health">건강 관리</h2>
-      ${paras(R.health.lines)}
-      ${topicBlock('2027년 건강', R.health.grade, R.health.yearLines, [], '', HEALTH_GRADE_LABEL[R.health.grade])}
-      <p class="section-lede">${esc(R.health.note)}</p>
-      ${why(R.health.basis)}
-    </section>
+      </div>`)}
+    ${topic('h-love', '연애와 결혼', R.love, '인연이 가까워지는 달')}
+    ${topic('h-health', '건강 관리', R.health)}
 
     <section class="reading" aria-labelledby="h-do">
       <h2 id="h-do">해볼 일과 피할 일</h2>
-      <h3>기운을 채우는 일</h3>
+      ${R.advice.doList.map((d) => `<p class="lead">${esc(d.act)}</p>`).join('')}
+      <details class="reading-more">
+      <summary>생활 팁 자세히</summary>
       <ul class="do-list">
         ${R.advice.doList.map((d) => `
           <li>
@@ -374,18 +346,12 @@ function renderReading(R) {
               <div><dt>색</dt><dd>${esc(d.color)}</dd></div>
               <div><dt>방향</dt><dd>${esc(d.direction)}</dd></div>
               <div><dt>장소</dt><dd>${esc(d.place)}</dd></div>
-              <div><dt>할 일</dt><dd>${esc(d.act)}</dd></div>
             </dl>
           </li>`).join('')}
       </ul>
       ${R.advice.reduce.length ? `<h3>줄일 일</h3>${paras(R.advice.reduce)}` : ''}
       ${R.advice.calmMonths.length ? `<p class="pick"><span>쉬어 갈 달</span>${esc(R.advice.calmMonths.join(', '))}</p>` : ''}
-      ${why(R.advice.basis)}
-    </section>
-
-    <section class="reading basis" aria-labelledby="h-basis">
-      <h2 id="h-basis">풀이의 기준</h2>
-      ${paras(R.basis.lines)}
+      </details>
     </section>`;
 }
 
@@ -396,7 +362,7 @@ function render(input, r) {
   const cols = [['時', '시주', pillars.hour, 'hour'], ['日', '일주', pillars.day, 'day'], ['月', '월주', pillars.month, 'month'], ['年', '연주', pillars.year, 'year']];
   const sd = r.solarDate, ld = r.lunarDate;
   const g = input.gender === 'M' ? '남자' : '여자';
-  const timeText = r.bySijin ? SIJIN_NAMES[input.sijin] : r.timeKnown ? `${pad(input.hour)}:${pad(input.minute)}` : '시각 모름';
+  const timeText = r.bySijin ? SIJIN_NAMES[input.sijin] : r.timeKnown ? `${pad(input.hour)}:${pad(input.minute)}` : '시각 입력 안함';
   const dateLine = `양력 ${sd.y}년 ${sd.m}월 ${sd.d}일` + (ld ? `, 음력 ${ld.y}년 ${ld.isLeap ? '윤' : ''}${ld.m}월 ${ld.d}일` : '');
 
   const boardLabel = cols.map(([, n, p]) => `${n} ${p ? ganjiKo(p) : '모름'}`).join(', ');
@@ -465,7 +431,8 @@ function render(input, r) {
       : `${daeun.forward ? '순행' : '역행'}, 대운수 ${r.unknownTime.daeunSuRange.join('~')}(시각 모름). 아래 나이는 정오 출생 기준이에요.`;
 
   const sy = yearPillarAt(ipchunOf(TARGET_YEAR) + 3600e3);
-  const notes = buildNotes(input, r).map((n) => `<p>※ ${esc(n)}</p>`).join('');
+  const notes = `<div class="notes">${buildNotes(input, r).map((n) => `<p>※ ${esc(n)}</p>`).join('')}</div>`;
+  const showNotes = !r.timeKnown || r.localTime?.h === 23;
   const R = composeReading(r, input, TARGET_YEAR);
   const dm = pillars.day.stem;
 
@@ -475,13 +442,15 @@ function render(input, r) {
         <h1>명식</h1>
         <p>${dateLine}, ${timeText}, ${g} <a class="edit-link" id="edit-link" href="./">입력 수정</a></p>
       </header>
-      <div class="notes">${notes}</div>
       ${board}
-      <p class="daymaster">일간은 <strong>${STEMS[dm]}${ELEMENTS[stemElement(dm)]}(${STEMS_HANJA[dm]}${ELEMENTS_HANJA[stemElement(dm)]})</strong>, ${YINYANG(dm)}의 ${ieyo(ELEMENTS[stemElement(dm)])}. 아래 십성과 12운성은 모두 일간을 기준으로 셉니다.</p>
+      ${showNotes ? notes : ''}
 
       ${renderReading(R)}
 
-      <h2 class="part-title" id="h-detail">명식 자세히</h2>
+      <details class="chart-details">
+      <summary>명식 자세히</summary>
+      <p class="daymaster">일간은 <strong>${STEMS[dm]}${ELEMENTS[stemElement(dm)]}(${STEMS_HANJA[dm]}${ELEMENTS_HANJA[stemElement(dm)]})</strong>, ${YINYANG(dm)}의 ${ieyo(ELEMENTS[stemElement(dm)])}. 아래 십성과 12운성은 모두 일간을 기준으로 셉니다.</p>
+      ${showNotes ? '' : notes}
 
       <section aria-labelledby="h-wonguk"><h3 id="h-wonguk">원국</h3>${table}</section>
 
@@ -502,6 +471,7 @@ function render(input, r) {
         <p class="section-lede">${daeunLede}</p>
         <div class="daeun-scroll"><ol class="daeun">${daeunItems}</ol></div>
       </section>
+      </details>
 
 
       <section class="export" aria-labelledby="h-export">
@@ -541,7 +511,7 @@ function plainText(input, r, dateLine, timeText, g, counts, sy, R) {
   ].join('\n');
 }
 
-async function calculate({ showLoading = false } = {}) {
+async function calculate() {
   if (loading.open) return;
   errorEl.hidden = true;
   if (!validate()) return;
@@ -550,19 +520,15 @@ async function calculate({ showLoading = false } = {}) {
     calculateSaju(readInput(params));
     const url = new URL('result.html', location.href);
     url.hash = params.toString();
-    if (showLoading && !reduceMotion()) {
+    if (!reduceMotion()) {
       loading.showModal();
       await new Promise((resolve) => setTimeout(resolve, 1000));
       loading.close();
-      location.assign(url);
-    } else if (showLoading) {
-      location.assign(url);
-    } else {
-      location.replace(url);
     }
+    location.assign(url);
   } catch (e) {
     // 날짜 자체가 문제면 생년월일 칸 아래에, 그 밖은 폼 아래에
-    if (/날짜|음력|윤|출생만/.test(e.message)) { setMsg(dateEl, dateMsg, e.message); dateEl.focus(); }
+    if (/날짜|음력|윤|출생만/.test(e.message)) setMsg(dateParts[2], dateMsg, e.message);
     else showError(e.message);
   }
 }
@@ -624,48 +590,44 @@ function initResult() {
   }
 }
 
-function advanceFromDate() {
-  // 시각 칸에 이전 값이 있으면 선택해 두어 새로 치면 바로 바뀌게
-  if (form.elements.timeMode.value === 'exact') { timeEl.focus(); timeEl.select(); }
-  else form.querySelector('button[type="submit"]').focus();
-}
-
 function initForm() {
   try { OLD_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k)); } catch { /* 저장소를 쓸 수 없는 환경 */ }
-  bindMask(dateEl, formatDate, normalizeDateText, (typed) => {
-    const solar = checkDate();
-    if (typed && solar && dateEl.value.length === 10) advanceFromDate();
+  const currentYear = new Date().getFullYear();
+  [[currentYear, currentYear - 100, '년'], [1, 12, '월'], [1, 31, '일']].forEach(([start, end, unit], i) => {
+    const step = start > end ? -1 : 1;
+    for (let n = start; n !== end + step; n += step) dateParts[i].add(new Option(`${pad(n)}${unit}`, pad(n)));
   });
-  bindMask(timeEl, formatTime, normalizeTimeText, (typed) => {
-    if (typed && parseTime(timeEl.value) && timeEl.value.length === 5) form.querySelector('button[type="submit"]').focus();
+  BRANCHES_HANJA.forEach((branch, i) => {
+    const start = pad((2 * i + 23) % 24);
+    const end = pad((2 * i + 1) % 24);
+    timeEl.add(new Option(`${branch} (${start}:30 ~ ${end}:29)`, String(i)));
   });
-  dateEl.addEventListener('blur', () => { if (dateEl.value && !parseDate(dateEl.value)) setMsg(dateEl, dateMsg, '연도 4자리, 월 2자리, 일 2자리로 넣어 주세요. 예: 1990.05.15'); });
-  // 생년월일에서 Enter는 제출 대신 다음 칸으로
-  dateEl.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    if (checkDate()) advanceFromDate();
-    else if (!dateMsg.classList.contains('is-error')) setMsg(dateEl, dateMsg, '생년월일을 숫자 8자리로 넣어 주세요. 예: 19900515');
+  form.addEventListener('change', (e) => {
+    if (dateParts.includes(e.target) || e.target.name === 'calendar') {
+      yearGuessNote = '';
+      dateParts.forEach((el) => el.removeAttribute('aria-invalid'));
+      setInfo(dateMsg, '');
+      checkDate();
+    }
+    if (e.target === timeEl) setMsg(timeEl, timeMsg, '');
   });
-  form.addEventListener('change', () => { syncForm(); checkDate(); });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    calculate({ showLoading: true });
+    calculate();
   });
 
   if (location.hash.length > 1) {
     const params = new URLSearchParams(location.hash.slice(1));
-    // 시진 선택이 있던 때 만든 링크는 입력 화면에 그 칸이 없으니 결과 화면이 바로 읽는다
-    if (params.get('timeMode') === 'sijin' && !params.has('edit')) {
+    // 기존 링크의 정확한 시각·지역 보정은 결과 페이지에서 그대로 읽는다.
+    if (!params.has('edit')) {
       location.replace(`${new URL('result.html', location.href)}#${params}`);
       return;
     }
     history.replaceState(null, '', location.pathname);
     paramsToForm(params);
-    if (!params.has('edit')) calculate();
   }
-  syncForm();
   checkDate();
+  bindDatePaste();
 }
 
 if (form) initForm();
