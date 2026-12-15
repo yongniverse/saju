@@ -14,9 +14,14 @@
 - 자시: 기본 정자시(23시에 날짜 변경), 옵션으로 야자시
 - 대운: 양남음녀 순행·음남양녀 역행, 절입까지 일수 ÷ 3 반올림
 
+## 디자인
+`DESIGN.md`(Google DESIGN.md 형식)에 색, 글꼴, 간격, 컴포넌트 규칙이 있습니다. 조선 책판(한지, 붉은 계선, 이중 광곽)과 나전칠기 함(흑칠, 자개, 황동 감잡이)을 근거로 했고, 자개는 명식판 한 곳에만 씁니다. 화면을 고칠 때는 이 문서를 먼저 고치고 `assets/css/style.css`의 토큰을 맞춰 주세요.
+
 ## 구조
 ```
 index.html              입력 폼 (Jekyll 템플릿)
+DESIGN.md               디자인 시스템
+assets/css/style.css    화면 스타일
 assets/js/main.js       화면 처리
 assets/js/saju/         계산 로직 (순수 함수)
 assets/js/data/         절입 시각·음력 데이터 (자동 생성)

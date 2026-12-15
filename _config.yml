@@ -12,4 +12,5 @@ exclude:
   - package.json
   - package-lock.json
   - README.md
+  - DESIGN.md
   - node_modules/

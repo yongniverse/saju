@@ -51,3 +51,18 @@ export function elementCount(pillars) {
   }
   return count;
 }
+
+// 십성 분포: 일간을 뺀 천간 3개(시간을 모르면 2개)와 지지 정기
+export function sipsinCount(pillars) {
+  const dayStem = pillars.day.stem;
+  const count = {};
+  const add = (name) => { count[name] = (count[name] || 0) + 1; };
+  for (const [key, p] of Object.entries(pillars)) {
+    if (!p) continue;
+    if (key !== 'day') add(sipsin(dayStem, p.stem));
+    add(sipsinOfBranch(dayStem, p.branch));
+  }
+  return count;
+}
+
+export const YINYANG = (stem) => (stem % 2 === 0 ? '양' : '음');

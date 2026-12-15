@@ -8,76 +8,111 @@ layout: null
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ site.title }}</title>
   <meta name="description" content="{{ site.description }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
 </head>
 <body>
-  <h1>{{ site.title }}</h1>
-  <p>생년월일시를 입력하면 사주 원국과 대운을 계산합니다. 입력한 정보는 브라우저 안에서만 계산되며 어디에도 전송·저장되지 않습니다.</p>
+  <header class="masthead">
+    <div class="masthead-text">
+      <h1>사주 만세력</h1>
+      <p>생년월일시를 넣으면 네 기둥 여덟 글자와 대운을 세웁니다. 계산은 이 브라우저 안에서만 하고, 입력한 날짜는 어디에도 보내지 않아요.</p>
+    </div>
+    <p class="spine" aria-hidden="true">四柱萬歲曆</p>
+  </header>
 
-  <form id="saju-form">
-    <fieldset>
-      <legend>달력</legend>
-      <label><input type="radio" name="calendar" value="solar" checked> 양력</label>
-      <label><input type="radio" name="calendar" value="lunar"> 음력</label>
-      <label><input type="checkbox" name="leap"> 윤달</label>
-    </fieldset>
+  <main>
+    <form id="saju-form" class="ledger" novalidate>
+      <div class="ledger-row">
+        <span class="ledger-label" id="lbl-calendar">달력</span>
+        <div class="ledger-field" role="radiogroup" aria-labelledby="lbl-calendar">
+          <span class="seg">
+            <label><input type="radio" name="calendar" value="solar" checked><span>양력</span></label>
+            <label><input type="radio" name="calendar" value="lunar"><span>음력</span></label>
+          </span>
+          <label class="check" id="leap-wrap" hidden><input type="checkbox" name="leap"> 윤달</label>
+        </div>
+      </div>
 
-    <fieldset>
-      <legend>생년월일</legend>
-      <input type="number" name="year" min="1900" max="2100" placeholder="1990" required> 년
-      <input type="number" name="month" min="1" max="12" placeholder="5" required> 월
-      <input type="number" name="day" min="1" max="31" placeholder="15" required> 일
-    </fieldset>
+      <div class="ledger-row">
+        <span class="ledger-label" id="lbl-date">생년월일</span>
+        <div class="ledger-field date-field" role="group" aria-labelledby="lbl-date">
+          <label class="unit"><input type="number" inputmode="numeric" name="year" min="1900" max="2100" placeholder="1990" required aria-label="년"><span>년</span></label>
+          <label class="unit"><input type="number" inputmode="numeric" name="month" min="1" max="12" placeholder="5" required aria-label="월"><span>월</span></label>
+          <label class="unit"><input type="number" inputmode="numeric" name="day" min="1" max="31" placeholder="15" required aria-label="일"><span>일</span></label>
+        </div>
+      </div>
 
-    <fieldset>
-      <legend>태어난 시각</legend>
-      <input type="time" name="time" value="12:00">
-      <label><input type="checkbox" name="timeUnknown"> 모름</label>
-    </fieldset>
+      <div class="ledger-row">
+        <label class="ledger-label" for="f-time">태어난 시각</label>
+        <div class="ledger-field">
+          <input id="f-time" type="time" name="time" value="12:00">
+          <label class="check"><input type="checkbox" name="timeUnknown"> 모름</label>
+        </div>
+      </div>
 
-    <fieldset>
-      <legend>성별</legend>
-      <label><input type="radio" name="gender" value="M" checked> 남</label>
-      <label><input type="radio" name="gender" value="F"> 여</label>
-    </fieldset>
+      <div class="ledger-row">
+        <span class="ledger-label" id="lbl-gender">성별</span>
+        <div class="ledger-field" role="radiogroup" aria-labelledby="lbl-gender">
+          <span class="seg">
+            <label><input type="radio" name="gender" value="M" checked><span>남</span></label>
+            <label><input type="radio" name="gender" value="F"><span>여</span></label>
+          </span>
+        </div>
+      </div>
 
-    <fieldset>
-      <legend>옵션</legend>
-      <label>출생지(경도 보정)
-        <select name="longitude">
-          <option value="126.98" selected>서울 (126.98°)</option>
-          <option value="126.71">인천 (126.71°)</option>
-          <option value="127.01">수원 (127.01°)</option>
-          <option value="127.73">춘천 (127.73°)</option>
-          <option value="128.90">강릉 (128.90°)</option>
-          <option value="127.49">청주 (127.49°)</option>
-          <option value="127.38">대전 (127.38°)</option>
-          <option value="127.15">전주 (127.15°)</option>
-          <option value="126.85">광주 (126.85°)</option>
-          <option value="128.60">대구 (128.60°)</option>
-          <option value="129.31">울산 (129.31°)</option>
-          <option value="129.08">부산 (129.08°)</option>
-          <option value="126.53">제주 (126.53°)</option>
-          <option value="none">보정 안 함 (입력 시각 그대로)</option>
-        </select>
-      </label>
-      <br>
-      <label>자시 기준
-        <select name="ziRule">
-          <option value="jeong" selected>23시에 날짜 변경 (정자시)</option>
-          <option value="ya">자정에 날짜 변경 (야자시)</option>
-        </select>
-      </label>
-    </fieldset>
+      <details class="ledger-more">
+        <summary>계산 기준 바꾸기</summary>
+        <div class="ledger-row">
+          <label class="ledger-label" for="f-lon">출생지</label>
+          <div class="ledger-field">
+            <select id="f-lon" name="longitude">
+              <option value="126.98" selected>서울</option>
+              <option value="126.71">인천</option>
+              <option value="127.01">수원</option>
+              <option value="127.73">춘천</option>
+              <option value="128.90">강릉</option>
+              <option value="127.49">청주</option>
+              <option value="127.38">대전</option>
+              <option value="127.15">전주</option>
+              <option value="126.85">광주</option>
+              <option value="128.60">대구</option>
+              <option value="129.31">울산</option>
+              <option value="129.08">부산</option>
+              <option value="126.53">제주</option>
+              <option value="none">보정하지 않음</option>
+            </select>
+            <p class="hint">출생지 경도로 태양 기준 시각을 구해 시주를 정해요. 서울은 시계보다 약 32분 늦어요.</p>
+          </div>
+        </div>
+        <div class="ledger-row">
+          <label class="ledger-label" for="f-zi">자시 기준</label>
+          <div class="ledger-field">
+            <select id="f-zi" name="ziRule">
+              <option value="jeong" selected>23시에 날짜가 바뀜 (정자시)</option>
+              <option value="ya">자정에 날짜가 바뀜 (야자시)</option>
+            </select>
+          </div>
+        </div>
+      </details>
 
-    <button type="submit">계산하기</button>
-  </form>
+      <div class="ledger-actions">
+        <button type="submit" class="btn btn-primary">명식 세우기</button>
+        <p id="saved-note" class="hint" hidden>이 기기에 저장한 입력을 불러왔어요. <button type="button" class="btn-text" data-action="forget">저장 지우기</button></p>
+      </div>
+    </form>
 
-  <p id="error" role="alert" hidden></p>
-  <div id="result"></div>
+    <p id="error" class="error" role="alert" hidden></p>
 
-  <hr>
-  <p><small>재미와 참고용입니다. 절입 시각은 천문 계산(한국천문연구원 공표값과 분 단위 일치 확인), 음력은 한국천문연구원 기준 데이터를 사용합니다.
-    양력 1900~2100년, 음력 1900~2049년을 지원합니다.</small></p>
+    <div id="result" aria-live="polite"></div>
+  </main>
+
+  <footer class="colophon">
+    <p>재미와 참고용입니다. 의료, 투자, 법률, 진로 같은 결정을 대신하지 않아요.</p>
+    <p>절입 시각은 천문 계산(한국천문연구원 공표값과 분 단위로 대조), 음력은 한국천문연구원 기준 자료로 계산합니다. 양력 1900~2100년, 음력 1900~2049년 출생을 지원해요.</p>
+  </footer>
 
   <script type="module" src="{{ '/assets/js/main.js' | relative_url }}"></script>
 </body>

@@ -37,9 +37,9 @@ export const LUNAR_RANGE = [LUNAR_START_YEAR, LUNAR_START_YEAR + LUNAR.length - 
 // 음력 → 양력. 존재하지 않는 날짜면 오류를 던집니다.
 export function lunarToSolar(y, m, d, isLeap) {
   const row = LUNAR[y - LUNAR_START_YEAR];
-  if (!row) throw new Error(`음력은 ${LUNAR_RANGE[0]}~${LUNAR_RANGE[1]}년만 지원합니다.`);
+  if (!row) throw new Error(`음력은 ${LUNAR_RANGE[0]}~${LUNAR_RANGE[1]}년만 계산할 수 있어요. 양력 날짜로 넣어 주세요.`);
   const [newYear, leap, bits] = row;
-  if (isLeap && leap !== m) throw new Error(`${y}년에는 음력 윤${m}월이 없습니다.${leap ? ` (윤달: ${leap}월)` : ''}`);
+  if (isLeap && leap !== m) throw new Error(`${y}년에는 음력 윤${m}월이 없어요. ${leap ? `이해 윤달은 ${leap}월이에요.` : '이해에는 윤달이 없어요.'} 윤달 표시를 확인해 주세요.`);
 
   let offset = 0;
   let i = 0;
@@ -47,14 +47,35 @@ export function lunarToSolar(y, m, d, isLeap) {
     for (const leapFlag of leap === month ? [false, true] : [false]) {
       const days = bits[i++] === '1' ? 30 : 29;
       if (month === m && leapFlag === !!isLeap) {
-        if (d < 1 || d > days) throw new Error(`음력 ${y}년 ${isLeap ? '윤' : ''}${m}월은 ${days}일까지 있습니다.`);
+        if (d < 1 || d > days) throw new Error(`음력 ${y}년 ${isLeap ? '윤' : ''}${m}월은 ${days}일까지 있어요. 날짜를 확인해 주세요.`);
         const ny = toJdn(Math.floor(newYear / 10000), Math.floor(newYear / 100) % 100, newYear % 100);
         return fromJdn(ny + offset + d - 1);
       }
       offset += days;
     }
   }
-  throw new Error('음력 월이 올바르지 않습니다.');
+  throw new Error('음력 월은 1에서 12 사이로 넣어 주세요.');
+}
+
+// 양력 → 음력. 범위 밖이면 null
+export function solarToLunar(y, m, d) {
+  const target = toJdn(y, m, d);
+  for (let ly = y; ly >= y - 1; ly--) {
+    const row = LUNAR[ly - LUNAR_START_YEAR];
+    if (!row) continue;
+    const [newYear, leap, bits] = row;
+    let jdn = toJdn(Math.floor(newYear / 10000), Math.floor(newYear / 100) % 100, newYear % 100);
+    if (target < jdn) continue;
+    let i = 0;
+    for (let month = 1; month <= 12; month++) {
+      for (const isLeap of leap === month ? [false, true] : [false]) {
+        const days = bits[i++] === '1' ? 30 : 29;
+        if (target < jdn + days) return { y: ly, m: month, d: target - jdn + 1, isLeap };
+        jdn += days;
+      }
+    }
+  }
+  return null;
 }
 
 // Asia/Seoul의 특정 순간 UTC 오프셋(ms). 브라우저 내장 시간대 DB를 사용하므로

@@ -70,3 +70,22 @@ test('십신·12운성', () => {
   assert.equal(unsung(1, 6), '장생');  // 을 오
   assert.equal(unsung(1, 2), '제왕');  // 을 인
 });
+
+test('시간 모름 + 입춘일 → 연주·월주가 달라질 수 있음 표시', async () => {
+  const { calculateSaju } = await import('../assets/js/saju/pillars.js');
+  const r = calculateSaju({ ...base, year: 2024, month: 2, day: 4, hour: null });
+  assert.equal(r.pillars.hour, null);
+  assert.equal(r.unknownTime.yearMonthVaries, true);
+  const r2 = calculateSaju({ ...base, year: 2024, month: 2, day: 20, hour: null });
+  assert.equal(r2.unknownTime.yearMonthVaries, false);
+});
+
+test('양력→음력, 세운', async () => {
+  const { solarToLunar } = await import('../assets/js/saju/calendar.js');
+  const { yearPillarAt } = await import('../assets/js/saju/pillars.js');
+  assert.deepEqual(solarToLunar(2024, 2, 10), { y: 2024, m: 1, d: 1, isLeap: false });
+  assert.deepEqual(solarToLunar(2023, 3, 22), { y: 2023, m: 2, d: 1, isLeap: true });
+  assert.deepEqual(solarToLunar(2024, 2, 9), { y: 2023, m: 12, d: 30, isLeap: false });
+  const p = yearPillarAt(Date.UTC(2026, 11, 15));
+  assert.deepEqual([p.year, p.stem, p.branch], [2026, 2, 6]); // 병오
+});

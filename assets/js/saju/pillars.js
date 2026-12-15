@@ -1,7 +1,7 @@
 // 사주 원국(연·월·일·시주)과 대운 계산
 
 import { TERMS, TERM_START_YEAR } from '../data/solarterms.js';
-import { toJdn, fromJdn, lunarToSolar, isValidSolar, seoulWallTimeToUtc } from './calendar.js';
+import { toJdn, fromJdn, lunarToSolar, solarToLunar, isValidSolar, seoulWallTimeToUtc } from './calendar.js';
 import { mod } from './ganji.js';
 
 const TERM_NAMES = ['소한', '입춘', '경칩', '청명', '입하', '망종', '소서', '입추', '백로', '한로', '입동', '대설'];
@@ -25,7 +25,7 @@ function termsAround(year) {
  *  longitude: 출생지 경도(도). null이면 경도 보정 없이 입력 시각을 그대로 사용
  *  ziRule: 'jeong' (23시에 날짜 변경, 기본) | 'ya' (야자시: 자정에 날짜 변경)
  */
-export function calculateSaju(input) {
+function computeCore(input) {
   const { calendar, isLeapMonth, gender, longitude = 126.98, ziRule = 'jeong' } = input;
   let { year: y, month: m, day: d } = input;
   const timeKnown = input.hour !== null && input.hour !== undefined;
@@ -35,12 +35,12 @@ export function calculateSaju(input) {
   if (calendar === 'lunar') {
     ({ y, m, d } = lunarToSolar(y, m, d, isLeapMonth));
   } else if (!isValidSolar(y, m, d)) {
-    throw new Error('존재하지 않는 양력 날짜입니다.');
+    throw new Error('달력에 없는 날짜예요. 월과 일을 확인해 주세요.');
   }
   if (y < SUPPORTED_YEARS[0] || y > SUPPORTED_YEARS[1]) {
-    throw new Error(`${SUPPORTED_YEARS[0]}~${SUPPORTED_YEARS[1]}년 출생만 지원합니다.`);
+    throw new Error(`${SUPPORTED_YEARS[0]}~${SUPPORTED_YEARS[1]}년 출생만 계산할 수 있어요.`);
   }
-  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) throw new Error('시각이 올바르지 않습니다.');
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) throw new Error('태어난 시각을 00:00~23:59 사이로 넣어 주세요.');
 
   // 1) 출생 순간(UTC). 역사적 시간대와 서머타임 반영
   const { utcMs, offsetMinutes } = seoulWallTimeToUtc(y, m, d, hour, minute);
@@ -101,6 +101,7 @@ export function calculateSaju(input) {
   const sd = fromJdn(toJdn(y, m, d));
   return {
     solarDate: sd,
+    lunarDate: solarToLunar(sd.y, sd.m, sd.d),
     timeKnown,
     utcMs,
     offsetMinutes,
@@ -120,4 +121,35 @@ export function calculateSaju(input) {
 export function sixtyIndex(stem, branch) {
   for (let i = 0; i < 60; i++) if (i % 10 === stem && i % 12 === branch) return i;
   throw new Error('잘못된 간지 조합');
+}
+
+/**
+ * 사주 계산. 시간을 모르면 시주를 만들지 않고, 그날 0시와 23시 59분 사이에
+ * 연주·월주·대운수가 달라질 수 있는지 함께 알려줍니다.
+ */
+export function calculateSaju(input) {
+  const result = computeCore(input);
+  if (!result.timeKnown) {
+    const at = (hour, minute) => computeCore({ ...input, hour, minute, ziRule: 'ya' });
+    const early = at(0, 0), late = at(23, 59);
+    const same = (a, b) => a.stem === b.stem && a.branch === b.branch;
+    const yearMonthVaries = !same(early.pillars.year, late.pillars.year) || !same(early.pillars.month, late.pillars.month);
+    const sus = [early.daeun.daeunSu, late.daeun.daeunSu];
+    result.unknownTime = {
+      yearMonthVaries,
+      early: { year: early.pillars.year, month: early.pillars.month },
+      late: { year: late.pillars.year, month: late.pillars.month },
+      daeunSuRange: [Math.min(...sus), Math.max(...sus)],
+      directionVaries: early.daeun.forward !== late.daeun.forward,
+    };
+  }
+  return result;
+}
+
+// 특정 순간의 세운(연주). 입춘 기준
+export function yearPillarAt(ms) {
+  const kstYear = new Date(ms + 9 * 3600e3).getUTCFullYear();
+  const ipchun = TERMS[kstYear - TERM_START_YEAR][1] * 60000;
+  const year = ms >= ipchun ? kstYear : kstYear - 1;
+  return { year, stem: mod(year - 4, 10), branch: mod(year - 4, 12) };
 }
