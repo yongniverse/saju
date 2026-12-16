@@ -5,6 +5,15 @@ import { toJdn, fromJdn, lunarToSolar, solarToLunar, isValidSolar, seoulWallTime
 import { mod } from './ganji.js';
 
 const TERM_NAMES = ['소한', '입춘', '경칩', '청명', '입하', '망종', '소서', '입추', '백로', '한로', '입동', '대설'];
+// 율리우스 일수 → 60갑자 순번(일진). 2000-01-01은 무오일
+export const dayIndexOfJdn = (jdn) => mod(jdn + 49, 60);
+
+// 양력 날짜의 일진(그날 0시부터 24시까지)
+export function dayPillarOf(y, m, d) {
+  const i = dayIndexOfJdn(toJdn(y, m, d));
+  return { stem: i % 10, branch: i % 12 };
+}
+
 export const SUPPORTED_YEARS = [TERM_START_YEAR + 1, TERM_START_YEAR + TERMS.length - 2];
 
 function termsAround(year) {
@@ -87,7 +96,7 @@ function computeCore(input) {
   // 5) 일주: 현지 날짜 기준. 정자시면 23시부터 다음 날
   let dayJdn = toJdn(ly, lm, ld);
   if (timeKnown && !bySijin && ziRule === 'jeong' && lh >= 23) dayJdn += 1;
-  const dayIdx = mod(dayJdn + 49, 60);
+  const dayIdx = dayIndexOfJdn(dayJdn);
   const dayStem = dayIdx % 10, dayBranch = dayIdx % 12;
 
   // 6) 시주: 오서둔(일간 기준). 야자시 23시대는 다음 날 일간으로 시간을 정함

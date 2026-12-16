@@ -169,3 +169,74 @@ test('풀이 조립: 모든 섹션이 채워지고 등급은 세 가지 중 하�
   const e = evaluatePeriod(3, 7, R.chart);
   assert.ok(e.factors.length >= 2);
 });
+
+// ---------- 오늘·내일 운세 ----------
+import { dayPillarOf } from '../assets/js/saju/pillars.js';
+import { composeDay, composeDays, kstDate } from '../assets/js/saju/compose.js';
+import { fromJdn } from '../assets/js/saju/calendar.js';
+
+test('일진: 명식 계산의 일주와 같고, 2000-01-01은 무오일', () => {
+  assert.deepEqual(dayPillarOf(2000, 1, 1), { stem: 4, branch: 6 });
+  for (const [y, m, d] of [[1950, 3, 9], [1988, 7, 1], [2024, 2, 4], [2026, 12, 16], [2049, 12, 31]]) {
+    const r = calculateSaju({ ...base, longitude: null, year: y, month: m, day: d, hour: 12, minute: 0 });
+    assert.deepEqual(dayPillarOf(y, m, d), r.pillars.day, `${y}-${m}-${d}`);
+  }
+});
+
+test('오늘 운세: 한국 시간 0시에 날짜가 바뀌고, 내일은 다음 일진', () => {
+  const chart = analyzeChart(calculateSaju({ ...base, year: 1990, month: 5, day: 15, hour: 14, minute: 30 }).pillars, 'M');
+  // 2026-12-16 23:59 KST와 2026-12-17 00:00 KST
+  assert.deepEqual(kstDate(Date.UTC(2026, 11, 16, 14, 59)), { y: 2026, m: 12, d: 16 });
+  assert.deepEqual(kstDate(Date.UTC(2026, 11, 16, 15, 0)), { y: 2026, m: 12, d: 17 });
+  const days = composeDays(chart, Date.UTC(2026, 11, 16, 3));
+  assert.equal(days.today.label, '12월 16일 수요일');
+  assert.equal(days.tomorrow.label, '12월 17일 목요일');
+  assert.equal((days.tomorrow.stem - days.today.stem + 10) % 10, 1);
+  assert.equal((days.tomorrow.branch - days.today.branch + 12) % 12, 1);
+  assert.ok(days.tomorrow.lines[0].startsWith('내일은 '));
+  // 내일 탭에 '오늘'이라는 말이 섞이지 않음
+  const text = (D) => [D.lead, ...D.lines, ...Object.values(D.topics).map((t) => t.line)].join(' ');
+  assert.ok(!text(days.tomorrow).includes('오늘'));
+});
+
+test('오늘 운세: 같은 날이면 같은 결과, 등급과 네 분야가 모두 채워짐', () => {
+  const input = { ...base, year: 1995, month: 12, day: 3, hour: 7, minute: 10, gender: 'F' };
+  const chart = analyzeChart(calculateSaju(input).pillars, 'F');
+  const grades = new Set();
+  for (let d = 1; d <= 60; d++) {
+    const date = { y: 2027, m: 1 + Math.floor((d - 1) / 30), d: ((d - 1) % 30) + 1 };
+    const a = composeDay(chart, date), b = composeDay(chart, date);
+    assert.deepEqual(a, b);
+    assert.ok(['기회', '보통', '조심'].includes(a.grade));
+    for (const k of ['money', 'career', 'love', 'health']) {
+      assert.ok(['기회', '보통', '조심'].includes(a.topics[k].grade));
+      assert.ok(a.topics[k].line.endsWith('요.'));
+    }
+    assert.ok(a.lead && a.lines.length >= 1 && a.lines.length <= 3);
+    grades.add(a.grade);
+  }
+  assert.ok(grades.size >= 2, '60일 동안 등급이 한 가지만 나오지 않음');
+});
+
+test('오늘 운세 문장: 날짜 말을 박지 않고, 한 카드에 "날이에요"는 총평 한 번', async () => {
+  const T = await import('../assets/js/saju/texts.js');
+  const rest = [...Object.values(T.DAY_DO).flat(), ...Object.values(T.DAY_TAG), ...Object.values(T.DAY_TOPIC).flatMap((o) => Object.values(o).flat())];
+  for (const line of [...Object.values(T.DAY_OVERALL).flat(), ...rest]) {
+    assert.ok(!/오늘|내일/.test(line), line);
+    assert.ok(/요\.$/.test(line), line);
+  }
+  for (const line of rest) assert.ok(!/날이(에요|라)/.test(line), line);
+});
+
+test('오늘 운세: 등급과 반대 방향 신호에는 이음말이 붙음', () => {
+  const chart = analyzeChart(calculateSaju({ ...base, year: 1990, month: 5, day: 15, hour: 14, minute: 30 }).pillars, 'M');
+  let seen = 0;
+  for (let k = 0; k < 365; k++) {
+    const D = composeDay(chart, fromJdn(2461000 + k));
+    const tagLines = D.lines.slice(1);
+    if (D.grade === '보통') assert.ok(tagLines.every((l) => !/^(다만|그래도) /.test(l)));
+    if (tagLines.some((l) => /^(다만|그래도) /.test(l))) seen++;
+    assert.ok(tagLines.filter((l) => /^(다만|그래도) /.test(l)).length <= 1);
+  }
+  assert.ok(seen > 0);
+});

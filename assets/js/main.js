@@ -1,11 +1,11 @@
 // 입력 처리와 결과 출력. 디자인 규칙은 DESIGN.md를 따릅니다.
 
-import { calculateSaju, yearPillarAt, ipchunOf } from './saju/pillars.js';
+import { calculateSaju } from './saju/pillars.js';
 import { lunarToSolar, isValidSolar, leapMonthOf } from './saju/calendar.js';
 import { STEMS, STEMS_HANJA, BRANCHES, BRANCHES_HANJA, ELEMENTS, ELEMENTS_HANJA, stemElement, branchElement } from './saju/ganji.js';
 import { JIJANGGAN, sipsin, sipsinOfBranch, unsung, elementCount, sipsinCount, YINYANG } from './saju/analysis.js';
-import { composeReading } from './saju/compose.js';
-import { GRADE_LABEL, HEALTH_GRADE_LABEL, EL_NAME } from './saju/texts.js';
+import { composeReading, composeDays, kstDate } from './saju/compose.js';
+import { analyzeChart } from './saju/reading.js';
 
 const form = document.getElementById('saju-form');
 const errorEl = document.getElementById('error');
@@ -15,30 +15,6 @@ loading?.addEventListener('cancel', (event) => event.preventDefault());
 // 예전 버전이 이 기기에 남긴 입력 저장값. 저장 기능을 없앴으므로 찾으면 지운다
 const OLD_STORAGE_KEYS = ['saju.savedInput', 'saju.profiles'];
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const MOTIF_FILES = ['crane.webp', 'turtle.webp', 'pine.webp', 'peony.webp', 'clouds.webp', 'pouch.webp'];
-
-function scatterMotifs() {
-  const layer = document.querySelector('.motif-layer');
-  if (!layer) return;
-
-  const base = layer.dataset.motifBase;
-  const remaining = [...MOTIF_FILES];
-  while (remaining.length) {
-    const [file] = remaining.splice(Math.floor(Math.random() * remaining.length), 1);
-    const motif = document.createElement('img');
-    motif.src = `${base}${file}`;
-    motif.alt = '';
-    motif.decoding = 'async';
-    motif.style.setProperty('--motif-x', `${Math.random() * 6 - 3}vw`);
-    motif.style.setProperty('--motif-y', `${Math.random() * 6 - 3}dvh`);
-    motif.style.setProperty('--motif-scale', 0.75 + Math.random() * 0.25);
-    motif.style.setProperty('--motif-opacity', 0.62 + Math.random() * 0.08);
-    motif.style.setProperty('--motif-rotation', `${Math.random() * 30 - 15}deg`);
-    layer.append(motif);
-  }
-}
-
-scatterMotifs();
 
 const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -64,6 +40,8 @@ function kst(ms) {
 // ---------- 입력 ----------
 const dateParts = [...document.querySelectorAll('.date-picker select')];
 const timeEl = document.getElementById('f-time');
+const viewEl = document.getElementById('f-view');
+const submitEl = document.getElementById('f-submit');
 const dateMsg = document.getElementById('date-msg');
 const calMsg = document.getElementById('cal-msg');
 const timeMsg = document.getElementById('time-msg');
@@ -216,6 +194,7 @@ function validate() {
 
 function formToParams() {
   const params = new URLSearchParams(new FormData(form));
+  params.delete('view'); // 보기 종류는 주소(페이지)로 정하고 입력 정보에는 넣지 않는다
   params.set('date', selectedDate());
   const time = timeEl.value;
   params.set('longitude', 'none');
@@ -240,7 +219,7 @@ function paramsToForm(params) {
     timeEl.value = mode === 'sijin' ? params.get('sijin') : mode === 'unknown' ? mode : '';
     if (timeEl.selectedIndex < 0) timeEl.selectedIndex = 0;
   }
-  for (const name of ['gender', 'calendar']) {
+  for (const name of ['gender', 'calendar', 'view']) {
     const select = form.elements[name];
     if (Array.from(select.options).some((option) => option.value === params.get(name))) select.value = params.get(name);
   }
@@ -286,58 +265,77 @@ function buildNotes(input, r) {
 }
 
 // ---------- 풀이 ----------
-const gradeChip = (grade, label = GRADE_LABEL[grade]) => `<span class="grade grade-${grade === '기회' ? 'good' : grade === '조심' ? 'care' : 'even'}">${label}</span>`;
+// 등급 태그는 쓰지 않는다. '기회'인 멘트만 자개빛 글씨(.good-text)로 구분한다
+const good = (grade) => (grade === '기회' ? ' class="good-text"' : '');
 const paras = (lines) => lines.map((l) => `<p>${esc(l)}</p>`).join('');
-const moreReading = (label, content) => `<details class="reading-more"><summary>${label}</summary>${content}</details>`;
 const monthLine = (label, months) => (months.length ? `<p class="pick"><span>${label}</span>${esc(months.join(', '))}</p>` : '');
 
-let currentMonths = [];
-const GRADE_KEY = { 기회: 'good', 보통: 'even', 조심: 'care' };
-// "일·책임, 공부·문서" 같은 묶음을 문장에 넣을 수 있게 "일과 책임, 공부와 문서"로
-const kwPhrase = (kw) => kw.replace(/(.+)·(.+)/, (_, a, b) => `${a}${hasBatchim(a) ? '과' : '와'} ${b}`);
-const hasBatchim = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; };
+// ---------- 오늘·내일 운세 ----------
+const DAY_TOPICS = [['money', '재물'], ['career', '일'], ['love', '연애'], ['health', '건강']];
+let todayChart = null;
+let todayKey = '';
 
-// 달 하나를 고르면 띠 아래에 보여 줄 설명
-function monthDetail(m) {
-  const kw = m.keywords.map(kwPhrase);
+function dayPanel(D) {
   return `
-    <p class="md-head"><strong>${esc(m.label)}</strong>${gradeChip(m.eval.grade)}<span class="md-range">${esc(m.range)}, ${esc(m.name)}</span></p>
-    <p>${esc(m.advice)}이에요. ${esc(kw.join(', '))} 쪽에 기운이 모여요.</p>`;
+    <div class="day-panel">
+      <p class="day-date"><strong>${esc(D.label)}</strong><span>${esc(D.name)}(${esc(D.hanja)})</span></p>
+      <p class="day-lead${D.grade === '기회' ? ' good-text' : ''}">${esc(D.lead)}</p>
+      ${paras(D.lines)}
+      <ul class="day-topics">
+        ${DAY_TOPICS.map(([k, name]) => `
+          <li>
+            <p class="dt-head"><strong>${name}</strong></p>
+            <p${good(D.topics[k].grade)}>${esc(D.topics[k].line)}</p>
+          </li>`).join('')}
+      </ul>
+    </div>`;
+}
+
+function renderToday(chart) {
+  const { today } = composeDays(chart, Date.now());
+  return `
+    <section class="reading card today" id="today" aria-labelledby="h-today">
+      <h2 id="h-today">오늘의 운세</h2>
+      ${dayPanel(today)}
+      <p class="section-lede day-note">하루는 한국 시간 0시에 바뀌어요. 그날의 일진이 내 사주와 어떻게 어울리는지 보고, 그달의 흐름을 조금 더했어요.</p>
+    </section>`;
+}
+
+// 페이지를 연 채 날짜가 바뀌면 다시 계산
+function refreshToday() {
+  const d = kstDate(Date.now());
+  const key = `${d.y}-${d.m}-${d.d}`;
+  if (!todayChart || key === todayKey) return;
+  todayKey = key;
+  const box = document.getElementById('today');
+  if (box) box.outerHTML = renderToday(todayChart);
 }
 
 function renderReading(R) {
   const y = R.year;
-  const months = y.months;
-  const first = Math.max(0, months.findIndex((m) => m.eval.grade === '기회'));
-  const strip = `
-    <div class="strip" role="group" aria-label="${esc(y.title)} 달별 흐름">
-      ${months.map((m, i) => `<button type="button" class="strip-cell is-${GRADE_KEY[m.eval.grade]}${i === first ? ' is-on' : ''}" data-action="month" data-i="${i}" aria-pressed="${i === first}" aria-label="${esc(m.label)} ${m.eval.grade}"><span>${esc(m.label.replace(/^\d+년 /, ''))}</span>${/년/.test(m.label) ? `<small>${esc(m.label.slice(2, 4))}년</small>` : ''}</button>`).join('')}
-    </div>
-    <ul class="strip-legend" aria-hidden="true"><li class="is-good">기회</li><li class="is-even">보통</li><li class="is-care">조심</li></ul>
-    <div class="month-detail" id="month-detail" aria-live="polite">${monthDetail(months[first])}</div>`;
-
-  // 분야 네 개: 한 줄 결론이 곧 펼치기 버튼. 펼치면 근거와 자세한 풀이
   const topic = (id, title, data, pickLabel, extra = '') => `
-    <details class="topic" id="${id}">
-      <summary>
-        <span class="topic-name">${title}</span>
-        ${gradeChip(data.grade, data === R.health ? HEALTH_GRADE_LABEL[data.grade] : undefined)}
-        <span class="topic-line">${esc(data.yearLines[0])}</span>
-      </summary>
+    <section class="topic" id="${id}" aria-labelledby="${id}-title">
+      <h3 id="${id}-title">${title}</h3>
+      <p class="topic-line${data.grade === '기회' ? ' good-text' : ''}">${esc(data.yearLines[0])}</p>
       <div class="topic-body">
         ${pickLabel ? monthLine(pickLabel, data.months) : ''}
-        ${data.type ? `<h3>${esc(data.type.title)}</h3>` : ''}
+        ${data.type ? `<h4>${esc(data.type.title)}</h4>` : ''}
         ${paras(data.lines)}${paras(data.yearLines.slice(1))}
         ${extra}
       </div>
-    </details>`;
+    </section>`;
 
   return `
-    <section class="reading card card-year" aria-labelledby="h-year">
-      <div class="sec-head"><h2 id="h-year">${esc(y.title)}</h2>${gradeChip(y.grade)}</div>
-      <p class="year-lead">${esc(y.lines[0])}</p>
-      ${strip}
-      ${moreReading('올해 풀이 자세히', `${paras(y.lines.slice(1))}<p class="section-lede">사주에서 한 해는 입춘(${esc(months[0].range.split('~')[0])})부터 시작하고, 달도 절기에 맞춰 바뀌어요.</p>`)}
+    <section class="reading card year" aria-labelledby="h-year">
+      <h2 id="h-year">${esc(y.title)}</h2>
+      <p class="year-lead${y.grade === '기회' ? ' good-text' : ''}">${esc(y.lines[0])}</p>
+      ${paras(y.lines.slice(1))}
+    </section>
+
+    <section class="reading card" aria-labelledby="h-me">
+      <h2 id="h-me">타고난 성향</h2>
+      <p class="lead">${esc(R.personality.lines[0])}</p>
+      ${paras([R.personality.lead, ...R.personality.lines.slice(1)])}
     </section>
 
     <section class="reading card" aria-labelledby="h-topics">
@@ -346,7 +344,7 @@ function renderReading(R) {
         ${topic('t-money', '재물', R.wealth, '돈 흐름이 좋은 달')}
         ${topic('t-job', '직업과 이직', R.career, '일이 잘 풀리는 달', `
           <div class="verdict">
-            <h3>2027년에 이직해도 될까요?</h3>
+            <h4>2027년에 이직해도 될까요?</h4>
             <p class="lead">${esc(R.career.move.title)}</p>
             <p>${esc(R.career.move.text)}</p>
           </div>`)}
@@ -354,12 +352,6 @@ function renderReading(R) {
         ${topic('t-health', '건강', R.health)}
       </div>
       ${R.health.note ? `<p class="section-lede topics-note">${esc(R.health.note)}</p>` : ''}
-    </section>
-
-    <section class="reading card" aria-labelledby="h-me">
-      <h2 id="h-me">타고난 성향</h2>
-      <p class="lead">${esc(R.personality.lines[0])}</p>
-      ${moreReading('성향 자세히', paras([R.personality.lead, ...R.personality.lines.slice(1)]))}
     </section>
 
     <section class="reading card" aria-labelledby="h-do">
@@ -381,14 +373,37 @@ function renderReading(R) {
 }
 
 // ---------- 결과 ----------
-function render(input, r) {
-  const { pillars, daeun } = r;
-  const dayStem = pillars.day.stem;
-  const cols = [['時', '시주', pillars.hour, 'hour'], ['日', '일주', pillars.day, 'day'], ['月', '월주', pillars.month, 'month'], ['年', '연주', pillars.year, 'year']];
+// 결과 머리의 출생 정보 한 줄
+function infoLine(input, r) {
   const sd = r.solarDate, ld = r.lunarDate;
   const g = input.gender === 'M' ? '남자' : '여자';
   const timeText = r.bySijin ? SIJIN_NAMES[input.sijin] : r.timeKnown ? `${pad(input.hour)}:${pad(input.minute)}` : '시각 입력 안함';
   const dateLine = `양력 ${sd.y}년 ${sd.m}월 ${sd.d}일` + (ld ? `, 음력 ${ld.y}년 ${ld.isLeap ? '윤' : ''}${ld.m}월 ${ld.d}일` : '');
+  return `${dateLine.split(', ').map((t) => `<span class="nb">${t}</span>`).join(', ')}, <span class="nb">${timeText}, ${g}</span>`;
+}
+
+// 운세만 보는 페이지: 오늘의 운세 + 사주 보기
+function renderFortune(input, r) {
+  const chart = analyzeChart(r.pillars, input.gender);
+  todayChart = chart;
+  const d = kstDate(Date.now());
+  todayKey = `${d.y}-${d.m}-${d.d}`;
+  resultEl.innerHTML = `
+    <article class="result">
+      <header class="result-head">
+        <h1>내 운세</h1>
+        <p>${infoLine(input, r)}</p>
+      </header>
+      ${renderToday(chart)}
+      <a class="btn btn-primary view-link" data-view-link="saju" href="#">사주 보기</a>
+    </article>`;
+}
+
+function render(input, r) {
+  const { pillars, daeun } = r;
+  const dayStem = pillars.day.stem;
+  const cols = [['時', '시주', pillars.hour, 'hour'], ['日', '일주', pillars.day, 'day'], ['月', '월주', pillars.month, 'month'], ['年', '연주', pillars.year, 'year']];
+  const sd = r.solarDate;
 
   const boardLabel = cols.map(([, n, p, key]) => (p ? `${n} ${ganjiKo(p)}(${key === 'day' ? '일간' : sipsin(dayStem, p.stem)}, ${sipsinOfBranch(dayStem, p.branch)})` : `${n} 모름`)).join(', ');
   const board = `
@@ -452,26 +467,23 @@ function render(input, r) {
       ? `${daeun.forward ? '순행' : '역행'}, 대운수 ${daeun.daeunSu}. ${SIJIN_NAMES[input.sijin]} 가운데 시각 기준이라 1년 정도 차이가 날 수 있어요.`
       : `${daeun.forward ? '순행' : '역행'}, 대운수 ${r.unknownTime.daeunSuRange.join('~')}(시각 모름). 아래 나이는 정오 출생 기준이에요.`;
 
-  const sy = yearPillarAt(ipchunOf(TARGET_YEAR) + 3600e3);
   const notes = `<div class="notes">${buildNotes(input, r).map((n) => `<p>※ ${esc(n)}</p>`).join('')}</div>`;
   const showNotes = !r.timeKnown || r.localTime?.h === 23;
   const R = composeReading(r, input, TARGET_YEAR);
-  currentMonths = R.year.months;
   const dm = pillars.day.stem;
 
   resultEl.innerHTML = `
     <article class="result">
       <header class="result-head">
         <h1>내 사주</h1>
-        <p>${dateLine.split(', ').map((t) => `<span class="nb">${t}</span>`).join(', ')}, <span class="nb">${timeText}, ${g}</span> <a class="edit-link" id="edit-link" href="./">입력 수정</a></p>
+        <p>${infoLine(input, r)}</p>
       </header>
       ${board}
       ${showNotes ? notes : ''}
 
       ${renderReading(R)}
 
-      <details class="chart-details card">
-      <summary>명식 자세히</summary>
+      <section class="chart-details card" aria-label="명식">
       <p class="daymaster">일간은 <strong>${STEMS[dm]}${ELEMENTS[stemElement(dm)]}(${STEMS_HANJA[dm]}${ELEMENTS_HANJA[stemElement(dm)]})</strong>, ${YINYANG(dm)}의 ${ieyo(ELEMENTS[stemElement(dm)])}. 아래 십성과 12운성은 모두 일간을 기준으로 셉니다.</p>
       ${showNotes ? '' : notes}
 
@@ -494,44 +506,12 @@ function render(input, r) {
         <p class="section-lede">${daeunLede}</p>
         <div class="daeun-scroll"><ol class="daeun">${daeunItems}</ol></div>
       </section>
-      </details>
-
-
-      <section class="export card" aria-labelledby="h-export">
-        <h2 id="h-export">결과 보내기</h2>
-        <div class="export-actions">
-          <button type="button" class="btn btn-primary" data-action="share">링크 만들기</button>
-          <button type="button" class="btn" data-action="copy-text">글로 복사</button>
-          <button type="button" class="btn" data-action="print">인쇄하기</button>
-        </div>
-        <div class="share" id="share" hidden>
-          <p>이 링크에는 생년월일시와 성별이 그대로 들어가요. 링크를 받은 사람은 그 정보를 볼 수 있어요.</p>
-          <div class="share-row">
-            <input class="text" id="share-url" type="text" readonly aria-label="결과 링크">
-            <button type="button" class="btn btn-primary" data-action="copy-link">링크 복사</button>
-          </div>
-        </div>
-        <p class="status" id="status" role="status"></p>
       </section>
+
+
+      <a class="btn btn-primary view-link" data-view-link="fortune" href="#">운세 보기</a>
     </article>`;
 
-  resultEl.dataset.text = plainText(input, r, dateLine, timeText, g, counts, sy, R);
-}
-
-function plainText(input, r, dateLine, timeText, g, counts, sy, R) {
-  const p = r.pillars;
-  const line = (n, x) => `${n} ${x ? `${ganjiHanja(x)}(${ganjiKo(x)})` : '모름'}`;
-  return [
-    `SAJU 명식: ${dateLine}, ${timeText}, ${g}`,
-    [line('시주', p.hour), line('일주', p.day), line('월주', p.month), line('연주', p.year)].join(' / '),
-    `오행: ${ELEMENTS.map((e, i) => `${e} ${counts[i]}`).join(', ')}`,
-    `대운(${r.daeun.forward ? '순행' : '역행'}): ${r.daeun.list.map((d) => `${d.age}세 ${ganjiKo(d)}`).join(', ')}`,
-    `${R.year.title} 흐름: ${R.year.grade}`,
-    `재물 ${R.wealth.grade}, 직업 ${R.career.grade}, 연애 ${R.love.grade}, 건강 ${HEALTH_GRADE_LABEL[R.health.grade]}`,
-    `이직: ${R.career.move.title}`,
-    `달별: ${R.year.months.map((m) => `${m.label} ${m.eval.grade}`).join(', ')}`,
-    new URL('./', location.href).href,
-  ].join('\n');
 }
 
 async function calculate() {
@@ -541,7 +521,7 @@ async function calculate() {
   try {
     const params = formToParams();
     calculateSaju(readInput(params));
-    const url = new URL('result.html', location.href);
+    const url = new URL(viewEl.value === 'fortune' ? 'fortune.html' : 'result.html', location.href);
     url.hash = params.toString();
     if (!reduceMotion()) {
       loading.showModal();
@@ -562,42 +542,6 @@ function showError(message) {
 }
 
 
-function setStatus(text) {
-  const el = document.getElementById('status');
-  if (el) el.textContent = text;
-}
-
-async function copy(text, done) {
-  try {
-    await navigator.clipboard.writeText(text);
-    setStatus(done);
-  } catch {
-    setStatus('복사하지 못했어요. 직접 선택해서 복사해 주세요.');
-  }
-}
-
-function handleResultAction(e, params) {
-  const action = e.target.closest('[data-action]')?.dataset.action;
-  if (!action) return;
-  if (action === 'share') {
-    const box = document.getElementById('share');
-    const url = `${new URL('./', location.href)}#${params}`;
-    document.getElementById('share-url').value = url;
-    box.hidden = false;
-    setStatus('');
-  } else if (action === 'copy-link') {
-    copy(document.getElementById('share-url').value, '링크를 복사했어요.');
-  } else if (action === 'copy-text') {
-    copy(resultEl.dataset.text, '결과를 글로 복사했어요.');
-  } else if (action === 'month') {
-    const btn = e.target.closest('[data-action]');
-    resultEl.querySelectorAll('.strip-cell').forEach((b) => { const on = b === btn; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
-    document.getElementById('month-detail').innerHTML = monthDetail(currentMonths[Number(btn.dataset.i)]);
-  } else if (action === 'print') {
-    window.print();
-  }
-}
-
 function initResult() {
   const query = location.hash.slice(1) || history.state?.query;
   if (!query) {
@@ -606,12 +550,22 @@ function initResult() {
   }
   history.replaceState({ query }, '', location.pathname);
   const params = new URLSearchParams(query);
+  const fortune = resultEl.dataset.view === 'fortune';
   try {
     const input = readInput(params);
-    render(input, calculateSaju(input));
-    document.querySelector('.retry').hash = `edit&${params}`;
-    document.getElementById('edit-link').hash = `edit&${params}`;
-    resultEl.addEventListener('click', (e) => handleResultAction(e, params));
+    const r = calculateSaju(input);
+    if (fortune) renderFortune(input, r);
+    else render(input, r);
+    // 입력 화면으로 돌아갈 때 보던 종류(사주/운세)를 그대로 고르게 한다
+    const back = new URLSearchParams(params);
+    if (fortune) back.set('view', 'fortune');
+    document.querySelector('.retry').hash = `edit&${back}`;
+    const link = document.querySelector('[data-view-link]');
+    link.href = `${new URL(fortune ? 'result.html' : 'fortune.html', location.href)}#${params}`;
+    if (fortune) {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshToday(); });
+      setInterval(refreshToday, 60000);
+    }
   } catch (e) {
     showError(e.message);
   }
@@ -637,6 +591,7 @@ function initForm() {
       checkDate();
     }
     if (e.target === timeEl) setMsg(timeEl, timeMsg, '');
+    if (e.target === viewEl) syncView();
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -653,8 +608,16 @@ function initForm() {
     history.replaceState(null, '', location.pathname);
     paramsToForm(params);
   }
+  syncView();
   checkDate();
   bindDatePaste();
+}
+
+// 보기 종류에 맞춰 버튼과 로딩 문구를 바꾼다
+function syncView() {
+  const fortune = viewEl.value === 'fortune';
+  submitEl.textContent = fortune ? '내 운세 조회' : '내 사주 조회';
+  document.getElementById('loading-message').textContent = fortune ? '운세를 살펴보는 중 ..' : '사주를 자세히 보는 중 ..';
 }
 
 if (form) initForm();

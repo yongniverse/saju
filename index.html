@@ -3,11 +3,16 @@ layout: default
 ---
   <main class="input-page">
     <header class="masthead">
-      <h1>SAJU</h1>
+      <h1 aria-label="사주"><span class="logo" aria-hidden="true"><span>S</span><span>A</span><span>J</span><span>U</span></span><span class="wordmark" aria-hidden="true">사주</span></h1>
       <p>2027년 내 사주로 점을 보아요.</p>
     </header>
 
     <form id="saju-form" class="form" novalidate>
+      <span class="peony-inlay" aria-hidden="true"></span>
+      <select class="text" id="f-view" name="view" aria-label="보기 종류">
+        <option value="saju">사주 보기</option>
+        <option value="fortune">운세 보기</option>
+      </select>
       <select class="text" name="gender" aria-label="성별">
         <option value="M">남자</option>
         <option value="F">여자</option>
@@ -39,7 +44,7 @@ layout: default
         <p class="field-msg" id="cal-msg" aria-live="polite"></p>
       </div>
 
-      <button type="submit" class="btn btn-primary btn-block">내 사주 조회</button>
+      <button type="submit" id="f-submit" class="btn btn-primary btn-block">내 사주 조회</button>
     </form>
 
     <dialog id="loading" aria-labelledby="loading-message">

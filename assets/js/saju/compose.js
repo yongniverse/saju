@@ -6,7 +6,11 @@ import {
   DAY_MASTER, STRENGTH, GROUP_STRONG, GROUP_MISSING, GROUP_REDUCE, DAY_BRANCH_GOD,
   EL_NAME, EL_HANJA, ELEMENT_MISSING, ELEMENT_OVER, HEALTH, HEALTH_NOTE, BOOST,
   WEALTH, CAREER_TYPE, JOB_MOVE, LOVE, YEAR_TOPIC, MONTH_KEYWORD, MONTH_ADVICE, BASIS_NOTE,
+  DAY_OVERALL, DAY_DO, DAY_TAG, DAY_TAG_ORDER, DAY_TAG_TONE, DAY_TOPIC,
 } from './texts.js';
+import { STEMS_HANJA as SH, BRANCHES_HANJA } from './ganji.js';
+import { dayPillarOf } from './pillars.js';
+import { toJdn, fromJdn } from './calendar.js';
 
 // "일·책임"을 문장 속에서 읽히게 "일과 책임"으로
 const batchim = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; };
@@ -192,4 +196,82 @@ export function composeReading(r, input, targetYear) {
 
 function favorWord(v) {
   return v >= 2 ? '용신' : v === 1 ? '희신' : v <= -2 ? '기신' : v < 0 ? '부담' : '중립';
+}
+
+// ---------- 오늘·내일 운세 ----------
+// 그날의 일진을 세운·월운과 같은 규칙(evaluatePeriod)으로 판정하고, 그날이 속한 월운을 조금 더한다.
+// 하루는 한국 시간 0시에 바뀐다(정자시 기준과 같음).
+export const DAY_MONTH_WEIGHT = 0.3;
+export const DAY_CUT = { good: 1.6, care: -2.6 };
+export const DAY_TOPIC_CUT = { good: 1.5, care: -1.8 };
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const gradeOf = (s, cut) => (s >= cut.good ? '기회' : s <= cut.care ? '조심' : '보통');
+const pick = (list, seed) => list[mod(seed, list.length)];
+
+// 한국 시간 기준 그 순간의 날짜
+export function kstDate(ms) {
+  const d = new Date(ms + 9 * 3600e3);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+}
+
+// 그 날짜(한국 시간 정오)가 속한 사주 달
+function monthAt(y, m, d) {
+  const ms = Date.UTC(y, m - 1, d, 3); // KST 12:00
+  for (const yy of [y, y - 1]) {
+    const hit = monthsOfYear(yy).find((x) => ms >= x.startMs && ms < x.endMs);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+export function composeDay(chart, date, word = '오늘') {
+  const jdn = toJdn(date.y, date.m, date.d);
+  const { stem, branch } = dayPillarOf(date.y, date.m, date.d);
+  const day = evaluatePeriod(stem, branch, chart);
+  const mon = monthAt(date.y, date.m, date.d);
+  const monEval = mon ? evaluatePeriod(mon.stem, mon.branch, chart) : null;
+  const score = Math.round((day.score + (monEval ? monEval.score * DAY_MONTH_WEIGHT : 0)) * 10) / 10;
+  const grade = gradeOf(score, DAY_CUT);
+
+  const groups = [...new Set([GROUP_OF[day.stemGod], GROUP_OF[day.branchGod]])];
+  const tags = DAY_TAG_ORDER.filter((t) => day.tags.has(t))
+    // 같은 뜻의 충 문장이 겹치지 않게
+    .filter((t, _, all) => !(t === 'shake' && all.includes('spouseShake')))
+    .slice(0, 2);
+  // 총평과 반대 방향의 신호는 첫 번째 것에만 이음말을 붙여 흐름을 잇는다
+  const against = grade === '기회' ? -1 : grade === '조심' ? 1 : 0;
+  const turn = against && tags.find((t) => DAY_TAG_TONE[t] === against);
+  const tagLines = tags.map((t) => (t === turn ? `${against < 0 ? '다만' : '그래도'} ${DAY_TAG[t]}` : DAY_TAG[t]));
+  const period = { ...day, score };
+  const topics = {};
+  ['money', 'career', 'love', 'health'].forEach((t, i) => {
+    const tg = topicGrade(period, chart, t);
+    const g = gradeOf(tg.score, DAY_TOPIC_CUT);
+    topics[t] = { grade: g, line: pick(DAY_TOPIC[t][g], jdn + i) };
+  });
+
+  return {
+    date,
+    jdn,
+    label: `${date.m}월 ${date.d}일 ${WEEKDAYS[mod(jdn + 1, 7)]}요일`,
+    name: `${ganji(stem, branch)}일`,
+    hanja: `${SH[stem]}${BRANCHES_HANJA[branch]}日`,
+    stem, branch,
+    grade,
+    score,
+    lead: pick(DAY_OVERALL[grade], jdn),
+    lines: [
+      `${word}은 ${groups.map((g) => andPhrase(MONTH_KEYWORD[g])).join(', ')}에 기운이 모여요. ${pick(DAY_DO[groups[0]], jdn + 2)}`,
+      ...tagLines,
+    ],
+    topics,
+    basis: { day: day.factors, month: monEval ? { name: `${ganji(mon.stem, mon.branch)}월`, score: monEval.score } : null },
+  };
+}
+
+// 지금 시각 기준 오늘과 내일
+export function composeDays(chart, nowMs) {
+  const today = kstDate(nowMs);
+  const tomorrow = fromJdn(toJdn(today.y, today.m, today.d) + 1);
+  return { today: composeDay(chart, today, '오늘'), tomorrow: composeDay(chart, tomorrow, '내일') };
 }
