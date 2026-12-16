@@ -408,15 +408,16 @@ async function navigateWithLoading(url, view) {
   location.assign(url);
 }
 
-function calculate() {
+async function calculate() {
   errorEl.hidden = true;
   if (!validate()) return;
   try {
     const params = formToParams();
     calculateSaju(readInput(params));
-    const url = new URL(viewEl.value === 'fortune' ? 'fortune.html' : 'result.html', location.href);
+    const view = viewEl.value;
+    const url = new URL(view === 'fortune' ? 'fortune.html' : 'result.html', location.href);
     url.hash = params.toString();
-    location.assign(url);
+    await navigateWithLoading(url, view);
   } catch (e) {
     // 날짜 자체가 문제면 생년월일 칸 아래에, 그 밖은 폼 아래에
     if (/날짜|음력|윤|출생만/.test(e.message)) setMsg(dateParts[2], dateMsg, e.message);
