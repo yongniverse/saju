@@ -3,6 +3,7 @@ layout: default
 title: 내 운세
 ---
   <main>
+    {% include motifs.html %}
     <p id="error" class="error" role="alert" hidden></p>
     <div id="result" data-view="fortune"></div>
     <a class="retry" href="{{ '/' | relative_url }}">다른 생년월일로 조회하기</a>

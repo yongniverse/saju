@@ -2,8 +2,8 @@
 
 import { calculateSaju } from './saju/pillars.js';
 import { lunarToSolar, isValidSolar, leapMonthOf } from './saju/calendar.js';
-import { STEMS, STEMS_HANJA, BRANCHES, BRANCHES_HANJA, ELEMENTS, ELEMENTS_HANJA, stemElement, branchElement } from './saju/ganji.js';
-import { JIJANGGAN, sipsin, sipsinOfBranch, unsung, elementCount, sipsinCount, YINYANG } from './saju/analysis.js';
+import { BRANCHES_HANJA, ELEMENTS, ELEMENTS_HANJA } from './saju/ganji.js';
+import { elementCount } from './saju/analysis.js';
 import { composeReading, composeDays, kstDate } from './saju/compose.js';
 import { analyzeChart } from './saju/reading.js';
 
@@ -16,26 +16,24 @@ loading?.addEventListener('cancel', (event) => event.preventDefault());
 const OLD_STORAGE_KEYS = ['saju.savedInput', 'saju.profiles'];
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+function scatterMotifs() {
+  const layer = document.querySelector('.motif-layer');
+  const files = ['crane.webp', 'turtle.webp', 'pine.webp', 'peony.webp', 'clouds.webp', 'pouch.webp'];
+  while (files.length) {
+    const [file] = files.splice(Math.floor(Math.random() * files.length), 1);
+    const image = new Image();
+    image.src = `${layer.dataset.motifBase}${file}`;
+    image.alt = '';
+    image.decoding = 'async';
+    image.style.setProperty('--tilt', `${Math.random() * 16 - 8}deg`);
+    layer.append(image);
+  }
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const ganjiKo = (p) => `${STEMS[p.stem]}${BRANCHES[p.branch]}`;
-const ganjiHanja = (p) => `${STEMS_HANJA[p.stem]}${BRANCHES_HANJA[p.branch]}`;
-// 자개 조각처럼 글자마다 다른 빛이 걸리도록 그라데이션 위치를 어긋나게 둠
-const NACRE_POS = [6, 58, 34, 88, 72, 20, 48, 96];
 // 이 사이트가 보는 해. 입춘부터 그해 세운이 시작됨
 const TARGET_YEAR = 2027;
-const SIPSIN_ORDER = ['비견', '겁재', '식신', '상관', '편재', '정재', '편관', '정관', '편인', '정인'];
-
-// 받침 유무에 따라 '이에요/예요'
-function ieyo(word) {
-  const ch = word.replace(/\([^)]*\)$/, '').slice(-1).charCodeAt(0) - 0xac00;
-  return word + (ch >= 0 && ch < 11172 && ch % 28 !== 0 ? '이에요' : '예요');
-}
-
-function kst(ms) {
-  const d = new Date(ms + 9 * 3600e3);
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-}
 
 // ---------- 입력 ----------
 const dateParts = [...document.querySelectorAll('.date-picker select')];
@@ -225,45 +223,6 @@ function paramsToForm(params) {
   }
 }
 
-// ---------- 안내 문구(※) ----------
-function buildNotes(input, r) {
-  const notes = [];
-  const monthName = `${BRANCHES[r.pillars.month.branch]}월(${BRANCHES_HANJA[r.pillars.month.branch]}月)`;
-  if (!r.timeKnown) {
-    notes.push('태어난 시각을 몰라 시주 없이 세 기둥으로 계산했어요.');
-    const u = r.unknownTime;
-    if (u.yearMonthVaries) {
-      const t = Math.abs(r.terms.prev.ms - r.utcMs) < Math.abs(r.terms.next.ms - r.utcMs) ? r.terms.prev : r.terms.next;
-      notes.push(`이날은 ${t.name} 절입일(${kst(t.ms)})이라 태어난 시각에 따라 기둥이 달라져요. 0시 출생이면 ${ganjiKo(u.early.year)}년 ${ganjiKo(u.early.month)}월, 23시 59분 출생이면 ${ganjiKo(u.late.year)}년 ${ganjiKo(u.late.month)}월이에요. 아래 결과는 정오 기준이에요.`);
-    }
-    if (u.daeunSuRange[0] !== u.daeunSuRange[1]) notes.push(`대운수는 태어난 시각에 따라 ${u.daeunSuRange[0]}~${u.daeunSuRange[1]} 사이예요.`);
-    if (u.directionVaries) notes.push('연주가 바뀌면 대운 방향(순행/역행)도 바뀌어요.');
-  } else if (r.bySijin) {
-    notes.push(`${SIJIN_NAMES[input.sijin]}를 골라 시주를 ${SIJIN_NAMES[input.sijin]}로 정했어요. 대운수는 그 시진의 가운데 시각으로 계산했어요.`);
-    const day = 36 * 3600e3;
-    if (r.utcMs - r.terms.prev.ms < day || r.terms.next.ms - r.utcMs < day) notes.push('절입일 무렵에는 같은 시진 안에서도 태어난 시각에 따라 월주가 달라질 수 있어요.');
-  } else {
-    const off = r.offsetMinutes;
-    if (off === 570 || off === 600) notes.push(`서머타임 기간(당시 UTC+${Math.floor(off / 60)}:${pad(off % 60)})이라 시계 시각에서 1시간을 빼고 계산했어요.`);
-    else if (off === 510) notes.push('당시 한국 표준시(UTC+8:30)를 적용했어요.');
-    if (input.longitude === null) {
-      notes.push('경도 보정 없이 입력한 시각 그대로 시주를 정했어요.');
-    } else {
-      const lt = r.localTime;
-      notes.push(`${input.city} 경도(${input.longitude}°)로 태양 기준 시각을 구해 시주를 정했어요. 입력 시각 ${pad(input.hour)}:${pad(input.minute)}, 보정 시각 ${pad(lt.h)}:${pad(lt.min)}.`);
-    }
-    const day = 36 * 3600e3;
-    if (r.utcMs - r.terms.prev.ms < day) notes.push(`${r.terms.prev.name} 절입(${kst(r.terms.prev.ms)}) 뒤에 태어나 ${monthName}로 계산했어요.`);
-    if (r.terms.next.ms - r.utcMs < day) notes.push(`${r.terms.next.name} 절입(${kst(r.terms.next.ms)}) 전에 태어나 아직 ${ieyo(monthName)}.`);
-    if (r.localTime.h === 23) {
-      notes.push(input.ziRule === 'jeong'
-        ? '23시 이후 출생이라 다음 날 일주로 계산했어요(정자시 기준). 학파에 따라 자정까지는 그날로 보기도 해요(야자시).'
-        : '야자시 기준이라 일주는 그날 그대로 두고, 시주는 다음 날 일간으로 정했어요.');
-    }
-  }
-  return notes;
-}
-
 // ---------- 풀이 ----------
 // 등급 태그는 쓰지 않는다. '기회'인 멘트만 자개빛 글씨(.good-text)로 구분한다
 const good = (grade) => (grade === '기회' ? ' class="good-text"' : '');
@@ -294,7 +253,7 @@ function dayPanel(D) {
 function renderToday(chart) {
   const { today } = composeDays(chart, Date.now());
   return `
-    <section class="reading card today" id="today" aria-labelledby="h-today">
+    <section class="reading prose card today" id="today" aria-labelledby="h-today">
       <h2 id="h-today">오늘의 운세</h2>
       ${dayPanel(today)}
       <p class="section-lede day-note">하루는 한국 시간 0시에 바뀌어요. 그날의 일진이 내 사주와 어떻게 어울리는지 보고, 그달의 흐름을 조금 더했어요.</p>
@@ -311,7 +270,26 @@ function refreshToday() {
   if (box) box.outerHTML = renderToday(todayChart);
 }
 
-function renderReading(R) {
+function renderElements(pillars) {
+  const counts = elementCount(pillars);
+  const total = counts.reduce((a, b) => a + b, 0);
+  const missing = ELEMENTS.filter((_, i) => counts[i] === 0);
+  return `
+    <section class="card" aria-labelledby="h-el">
+      <h2 id="h-el">오행</h2>
+      <p class="section-lede">천간과 지지 ${total}글자를 오행별로 셌어요.${missing.length ? ` ${missing.join(', ')} 기운은 한 글자도 없어요.` : ''}</p>
+      <ul class="elements">
+        ${ELEMENTS.map((e, i) => `
+          <li>
+            <span class="el-name">${ELEMENTS_HANJA[i]}<small>${e}</small></span>
+            <span class="el-track" aria-hidden="true"><span class="el-bar" style="width: ${(counts[i] / 8) * 100}%"></span></span>
+            <span class="el-count">${counts[i]}</span>
+          </li>`).join('')}
+      </ul>
+    </section>`;
+}
+
+function renderReading(R, pillars) {
   const y = R.year;
   const topic = (id, title, data, pickLabel, extra = '') => `
     <section class="topic" id="${id}" aria-labelledby="${id}-title">
@@ -326,17 +304,19 @@ function renderReading(R) {
     </section>`;
 
   return `
-    <section class="reading card year" aria-labelledby="h-year">
+    <section class="reading prose card year" aria-labelledby="h-year">
       <h2 id="h-year">${esc(y.title)}</h2>
       <p class="year-lead${y.grade === '기회' ? ' good-text' : ''}">${esc(y.lines[0])}</p>
       ${paras(y.lines.slice(1))}
     </section>
 
-    <section class="reading card" aria-labelledby="h-me">
+    <section class="reading prose card" aria-labelledby="h-me">
       <h2 id="h-me">타고난 성향</h2>
       <p class="lead">${esc(R.personality.lines[0])}</p>
       ${paras([R.personality.lead, ...R.personality.lines.slice(1)])}
     </section>
+
+    ${renderElements(pillars)}
 
     <section class="reading card" aria-labelledby="h-topics">
       <h2 id="h-topics">분야별 2027년</h2>
@@ -354,7 +334,7 @@ function renderReading(R) {
       ${R.health.note ? `<p class="section-lede topics-note">${esc(R.health.note)}</p>` : ''}
     </section>
 
-    <section class="reading card" aria-labelledby="h-do">
+    <section class="reading prose card" aria-labelledby="h-do">
       <h2 id="h-do">올해 해볼 일</h2>
       <ul class="do-list">
         ${R.advice.doList.map((d) => `
@@ -400,77 +380,8 @@ function renderFortune(input, r) {
 }
 
 function render(input, r) {
-  const { pillars, daeun } = r;
-  const dayStem = pillars.day.stem;
-  const cols = [['時', '시주', pillars.hour, 'hour'], ['日', '일주', pillars.day, 'day'], ['月', '월주', pillars.month, 'month'], ['年', '연주', pillars.year, 'year']];
-  const sd = r.solarDate;
-
-  const boardLabel = cols.map(([, n, p, key]) => (p ? `${n} ${ganjiKo(p)}(${key === 'day' ? '일간' : sipsin(dayStem, p.stem)}, ${sipsinOfBranch(dayStem, p.branch)})` : `${n} 모름`)).join(', ');
-  const board = `
-    <div class="plate is-new" role="img" aria-label="명식: ${boardLabel}">
-      ${cols.map(([h, n, p, key], i) => `
-        <div class="pillar${key === 'day' ? ' is-day' : ''}">
-          <span class="pillar-name">${n}</span>
-          ${p ? `<span class="god">${key === 'day' ? '나' : sipsin(dayStem, p.stem)}</span><span class="glyph" style="--pos: ${NACRE_POS[i * 2]}%">${STEMS_HANJA[p.stem]}</span><span class="glyph" style="--pos: ${NACRE_POS[i * 2 + 1]}%">${BRANCHES_HANJA[p.branch]}</span><span class="god">${sipsinOfBranch(dayStem, p.branch)}</span><span class="reading">${ganjiKo(p)}</span>`
-              : `<span class="god">&nbsp;</span><span class="glyph is-empty">-</span><span class="glyph is-empty">-</span><span class="god">&nbsp;</span><span class="reading">모름</span>`}
-        </div>`).join('')}
-    </div>`;
-
-  const cell = (fn) => cols.map(([, , p]) => `<td>${p ? fn(p) : '<span class="dim">모름</span>'}</td>`).join('');
-  const table = `
-    <div class="table-wrap"><table class="table">
-      <thead><tr><th scope="col"><span class="sr-only">항목</span></th>${cols.map(([h, n]) => `<th scope="col">${n}</th>`).join('')}</tr></thead>
-      <tbody>
-        <tr><th scope="row">오행</th>${cell((p) => `${ELEMENTS_HANJA[stemElement(p.stem)]}${ELEMENTS[stemElement(p.stem)]}<br>${ELEMENTS_HANJA[branchElement(p.branch)]}${ELEMENTS[branchElement(p.branch)]}`)}</tr>
-        <tr><th scope="row">지장간</th>${cell((p) => JIJANGGAN[p.branch].map((s) => STEMS[s]).join(''))}</tr>
-        <tr><th scope="row">12운성</th>${cell((p) => unsung(dayStem, p.branch))}</tr>
-      </tbody>
-    </table></div>`;
-
-  const counts = elementCount(pillars);
-  const total = counts.reduce((a, b) => a + b, 0);
-  const elements = `
-    <ul class="elements">
-      ${ELEMENTS.map((e, i) => `
-        <li>
-          <span class="el-name">${ELEMENTS_HANJA[i]}<small>${e}</small></span>
-          <span class="el-track" aria-hidden="true"><span class="el-bar" style="width: ${(counts[i] / 8) * 100}%"></span></span>
-          <span class="el-count">${counts[i]}</span>
-        </li>`).join('')}
-    </ul>`;
-  const missing = ELEMENTS.filter((_, i) => counts[i] === 0);
-
-  const sc = sipsinCount(pillars);
-  const tenGods = `
-    <dl class="gods-grid">
-      ${SIPSIN_ORDER.map((n) => `<div class="${sc[n] ? '' : 'zero'}"><dt>${n}</dt><dd>${sc[n] || 0}</dd></div>`).join('')}
-    </dl>`;
-
-  const now = Date.now();
-  const thisYear = new Date(now + 9 * 3600e3).getUTCFullYear();
-  const age = thisYear - sd.y;
-  const daeunItems = daeun.list.map((d) => {
-    const isNow = age >= d.age && age < d.age + 10;
-    return `
-      <li class="${isNow ? 'is-now' : ''}">
-        <span class="age">${d.age}세</span>
-        <span class="stack"><span>${STEMS_HANJA[d.stem]}</span><span>${BRANCHES_HANJA[d.branch]}</span></span>
-        <span class="ko">${ganjiKo(d)}</span>
-        <span class="gods">${sipsin(dayStem, d.stem)}<br>${sipsinOfBranch(dayStem, d.branch)}</span>
-        <span class="yr">${d.startYear}년</span>
-        ${isNow ? '<span class="now">지금</span>' : ''}
-      </li>`;
-  }).join('');
-  const daeunLede = r.timeKnown && !r.bySijin
-    ? `${daeun.forward ? '순행' : '역행'}, 대운수 ${daeun.daeunSu}. ${daeun.forward ? '다음' : '이전'} 절입까지 ${daeun.days.toFixed(1)}일을 3으로 나눈 값(${daeun.exactYears.toFixed(2)}년)을 반올림했어요. 시작 연도는 출생 연도에 나이를 더한 값이에요.`
-    : r.bySijin
-      ? `${daeun.forward ? '순행' : '역행'}, 대운수 ${daeun.daeunSu}. ${SIJIN_NAMES[input.sijin]} 가운데 시각 기준이라 1년 정도 차이가 날 수 있어요.`
-      : `${daeun.forward ? '순행' : '역행'}, 대운수 ${r.unknownTime.daeunSuRange.join('~')}(시각 모름). 아래 나이는 정오 출생 기준이에요.`;
-
-  const notes = `<div class="notes">${buildNotes(input, r).map((n) => `<p>※ ${esc(n)}</p>`).join('')}</div>`;
-  const showNotes = !r.timeKnown || r.localTime?.h === 23;
+  const { pillars } = r;
   const R = composeReading(r, input, TARGET_YEAR);
-  const dm = pillars.day.stem;
 
   resultEl.innerHTML = `
     <article class="result">
@@ -478,44 +389,26 @@ function render(input, r) {
         <h1>내 사주</h1>
         <p>${infoLine(input, r)}</p>
       </header>
-      ${board}
-      ${showNotes ? notes : ''}
-
-      ${renderReading(R)}
-
-      <section class="chart-details card" aria-label="명식">
-      <p class="daymaster">일간은 <strong>${STEMS[dm]}${ELEMENTS[stemElement(dm)]}(${STEMS_HANJA[dm]}${ELEMENTS_HANJA[stemElement(dm)]})</strong>, ${YINYANG(dm)}의 ${ieyo(ELEMENTS[stemElement(dm)])}. 아래 십성과 12운성은 모두 일간을 기준으로 셉니다.</p>
-      ${showNotes ? '' : notes}
-
-      <section aria-labelledby="h-wonguk"><h3 id="h-wonguk">원국</h3><p class="section-lede">명식판의 여덟 글자를 오행, 지장간, 12운성으로 풀었어요.</p>${table}</section>
-
-      <section aria-labelledby="h-el">
-        <h3 id="h-el">오행</h3>
-        <p class="section-lede">천간과 지지 ${total}글자를 오행별로 셌어요.${missing.length ? ` ${missing.join(', ')} 기운은 한 글자도 없어요.` : ''}</p>
-        ${elements}
-      </section>
-
-      <section aria-labelledby="h-sip">
-        <h3 id="h-sip">십성</h3>
-        <p class="section-lede">일간을 뺀 천간과 지지 정기로 셌어요.</p>
-        ${tenGods}
-      </section>
-
-      <section aria-labelledby="h-daeun">
-        <h3 id="h-daeun">대운</h3>
-        <p class="section-lede">${daeunLede}</p>
-        <div class="daeun-scroll"><ol class="daeun">${daeunItems}</ol></div>
-      </section>
-      </section>
-
+      ${renderReading(R, pillars)}
 
       <a class="btn btn-primary view-link" data-view-link="fortune" href="#">운세 보기</a>
     </article>`;
 
 }
 
-async function calculate() {
+async function navigateWithLoading(url, view) {
   if (loading.open) return;
+  if (!reduceMotion()) {
+    document.getElementById('loading-message').textContent = view === 'fortune'
+      ? '운세를 살펴보는 중 ..' : '사주를 자세히 보는 중 ..';
+    loading.showModal();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    loading.close();
+  }
+  location.assign(url);
+}
+
+function calculate() {
   errorEl.hidden = true;
   if (!validate()) return;
   try {
@@ -523,11 +416,6 @@ async function calculate() {
     calculateSaju(readInput(params));
     const url = new URL(viewEl.value === 'fortune' ? 'fortune.html' : 'result.html', location.href);
     url.hash = params.toString();
-    if (!reduceMotion()) {
-      loading.showModal();
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      loading.close();
-    }
     location.assign(url);
   } catch (e) {
     // 날짜 자체가 문제면 생년월일 칸 아래에, 그 밖은 폼 아래에
@@ -562,6 +450,11 @@ function initResult() {
     document.querySelector('.retry').hash = `edit&${back}`;
     const link = document.querySelector('[data-view-link]');
     link.href = `${new URL(fortune ? 'result.html' : 'fortune.html', location.href)}#${params}`;
+    link.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      navigateWithLoading(link.href, link.dataset.viewLink);
+    });
     if (fortune) {
       document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshToday(); });
       setInterval(refreshToday, 60000);
@@ -613,12 +506,11 @@ function initForm() {
   bindDatePaste();
 }
 
-// 보기 종류에 맞춰 버튼과 로딩 문구를 바꾼다
 function syncView() {
   const fortune = viewEl.value === 'fortune';
   submitEl.textContent = fortune ? '내 운세 조회' : '내 사주 조회';
-  document.getElementById('loading-message').textContent = fortune ? '운세를 살펴보는 중 ..' : '사주를 자세히 보는 중 ..';
 }
 
+scatterMotifs();
 if (form) initForm();
 else initResult();
